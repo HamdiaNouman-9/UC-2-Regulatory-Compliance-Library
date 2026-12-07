@@ -55,11 +55,8 @@ benchmarks/runs/
 /*.pptx
 pptx_extract/
 
-# SQL Server backups restored locally for testing; never commit
+# SQL Server backups restored locally for testing (CHG-001 to 032); never commit
 *.bak
 
 # Node test harness for the web UI (tests/js)
 node_modules/
-# database backups restored locally (CHG-001/002/006/007); never commit
-# database backups restored locally (CHG-001/002/006/007/008); never commit
-*.bak
