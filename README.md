@@ -63,6 +63,7 @@ MSSQL_DRIVER={ODBC Driver 17 for SQL Server}
 MSSQL_USERNAME=...      # leave both blank to use Windows authentication
 MSSQL_PASSWORD=...
 OPENROUTER_API_KEY=...  # only for LLM analysis
+GATEWAY_KEY=...         # CHG-033: the suite gateway's key; unset = check off (section 6)
 ```
 
 Check: `python -c "import pyodbc; print(pyodbc.drivers())"` must list the driver.
@@ -87,8 +88,9 @@ python -m uvicorn apis.pipeline_api:app --port 8000
 
 - **Run a single worker.** Job state is held in memory and jobs run as threads
   inside this process.
-- The API has **no authentication** and allows any origin. Put it behind your own
-  auth before exposing it.
+- The API has **no sign-in of its own** and allows any origin. The suite gateway
+  does the sign-in, permissions and rate limits, and with `GATEWAY_KEY` set
+  (section 6) the API refuses any call that did not come through it.
 
 Trigger one or several regulators (returns 202 immediately; runs take 5 seconds to
 over an hour):
@@ -169,3 +171,24 @@ after it. A
 person checks whether the site changed shape or the regulator is quiet,
 and raises the limit when the silence is expected. The count is on each
 run's summary as `quiet_runs`. Rule 11 in the same document.
+
+## 6. The gateway key (CHG-033)
+
+The suite gateway adds `Authorization: Bearer <key>` to every call it forwards.
+With the key in `.env` the API answers only calls that carry it (401 otherwise,
+`/health` excepted), so reaching the port is no longer enough to skip the
+gateway's checks. Unset, the check is off and a warning is logged at start-up.
+
+```
+GATEWAY_KEY=...            # the key the gateway sends (python scripts/chg033_gateway_key.py prints one)
+GATEWAY_KEY_PREVIOUS=...   # during a rotation only: the old key, still accepted
+```
+
+Turn it on in this order: set `GATEWAY_KEY` here and restart; put the same
+value in the gateway's secrets file; the gateway owner adds the header line
+for `/crawlerapi` (one line in `gateway/build_limits.py`) and reloads. To
+rotate: new value in `GATEWAY_KEY`, old in `GATEWAY_KEY_PREVIOUS`, restart,
+change the gateway, remove `GATEWAY_KEY_PREVIOUS`, restart. The bundled web
+page at `/` calls this API directly, so with the check on it works only through
+the gateway; the suite's own front end already does. Design and measurements:
+`docs/chg_033_gateway_key_check.md`.

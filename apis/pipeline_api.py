@@ -38,6 +38,7 @@ from utils.lang_translator import (
 )
 from utils.public_meta import public_extra_meta
 from apis import run_results_api
+from apis import gateway_key   # CHG-033
 from storage import run_store
 logger = logging.getLogger(__name__)
 app = FastAPI(title="Regulatory Pipeline API", version="2.0.0")
@@ -54,6 +55,11 @@ async def _count_requests(request, call_next):
     finally:
         route = request.scope.get("route")
         run_results_api.metrics.record(f"{request.method} {getattr(route, 'path', request.url.path)}", status, time.time() - t0)
+
+# CHG-033: every call must carry the suite gateway's key (Authorization: Bearer); /health stays open.
+# Installed inside CORS (added below, outermost) so a browser preflight is still answered, and outside
+# the request counter above so a refused call is logged, not counted against a route.
+gateway_key.install(app)
 
 app.add_middleware(
     CORSMiddleware,
