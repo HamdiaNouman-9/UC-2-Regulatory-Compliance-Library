@@ -1285,9 +1285,21 @@ def build_v2_full_analysis_response(regulation_id: int, lang: str):
 #  STARTUP                                                             #
 # ================================================================== #
 
+def api_scheduler_enabled() -> bool:
+    """CHG-035: ``API_SCHEDULER=off`` in the environment keeps this process from starting its own
+    scheduler thread (the ``pipeline_schedule`` rows and the reattempts). A developer's copy run
+    against a shared database then serves the screens without ever starting a crawl of its own.
+    Unset or anything else: on, as before."""
+    return os.getenv("API_SCHEDULER", "on").strip().lower() not in ("0", "off", "false", "no")
+
+
 @app.on_event("startup")
 def start_scheduler():
-    Thread(target=scheduler_loop, daemon=True).start()
+    if not api_scheduler_enabled():
+        logger.warning("API_SCHEDULER=off: this process runs no scheduler thread "
+                       "(pipeline_schedule rows and reattempts are not started from here)")
+        return
+    Thread(target=scheduler_loop, daemon=True, name="api-scheduler").start()
 
 
 # ================================================================== #

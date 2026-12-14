@@ -64,6 +64,7 @@ MSSQL_USERNAME=...      # leave both blank to use Windows authentication
 MSSQL_PASSWORD=...
 OPENROUTER_API_KEY=...  # only for LLM analysis
 GATEWAY_KEY=...         # CHG-033: the suite gateway's key; unset = check off (section 6)
+API_SCHEDULER=on        # CHG-035: off = this process starts no scheduler thread (section 7)
 ```
 
 Check: `python -c "import pyodbc; print(pyodbc.drivers())"` must list the driver.
@@ -192,3 +193,15 @@ change the gateway, remove `GATEWAY_KEY_PREVIOUS`, restart. The bundled web
 page at `/` calls this API directly, so with the check on it works only through
 the gateway; the suite's own front end already does. Design and measurements:
 `docs/chg_033_gateway_key_check.md`.
+
+## 7. The in-API scheduler switch (CHG-035)
+
+At start-up the API starts a thread of its own that runs the `pipeline_schedule`
+rows (`POST /schedule`) and the reattempts. Any copy of the API pointed at a
+database therefore crawls and writes into it, which is wrong for a developer's
+copy or a second instance run against the shared database. `API_SCHEDULER=off`
+in `.env` keeps that thread from starting; a warning at start-up says so. Unset,
+or any other value, it starts as before. The monitor jobs are not affected: they
+run from the separate scheduler process (`python scheduler/scheduler.py`), which
+is only started on purpose. Design: `docs/chg_035_scheduler_off_switch.md`.
+
