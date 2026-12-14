@@ -18,6 +18,8 @@ __pycache__/
 .ipynb_checkpoints/
 
 # ---- crawl outputs / generated data (large, regenerated locally) ----
+# CHG-034: schedules set from the application (machine-written)
+config/scheduler_overrides.yml
 output/
 outputs/
 downloads/

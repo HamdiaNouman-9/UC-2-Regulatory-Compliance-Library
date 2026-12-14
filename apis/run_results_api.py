@@ -8,7 +8,8 @@
     GET  /regulations/{id}/review           is the row held by the injection guard (CHG-008), why,
                                             and which run change a decision goes to
     GET  /alerts                            runs that raised a warning or critical alert
-    GET  /scheduler/jobs                    what config/scheduler.yml schedules and when it fires next
+    GET  /scheduler/jobs                    what config/scheduler.yml (plus the application's overrides) schedules and when it fires next
+    PUT  /scheduler/jobs/{job}              CHG-034: set a job's schedule from the application (daily, weekly, off, default)
     GET  /metrics                           request counts and latency, job history, table sizes
 
 The frontend flow: trigger with POST /trigger/regulators, poll GET /trigger/regulators/status
@@ -156,16 +157,70 @@ def alerts(level: Optional[str] = Query(None, description="warning | critical (d
 #  scheduler                                                                   #
 # --------------------------------------------------------------------------- #
 
+def _sched():
+    """The scheduler module, imported on demand (it pulls in every crawler); tests replace this."""
+    from scheduler import scheduler as sched
+    return sched
+
+
+def _next_run(sched, c: dict):
+    """(next firing time as ISO text or None, config error text or None) for one job entry."""
+    if not (c.get("enabled") and c.get("trigger") == "cron"):
+        return None, None
+    try:
+        from apscheduler.triggers.cron import CronTrigger
+        from datetime import timezone as _tz
+        trig = CronTrigger(timezone=sched.TIMEZONE, **(c.get("schedule") or {}))
+        nxt = trig.get_next_fire_time(None, datetime.now(_tz.utc))
+        return (nxt.isoformat() if nxt else None), None
+    except Exception as e:
+        return None, f"{type(e).__name__}: {e}"
+
+
+class ScheduleSet(BaseModel):
+    """CHG-034: the body of PUT /scheduler/jobs/{job}."""
+    mode: str = Field(..., description="daily | weekly | off | default (default = back to config/scheduler.yml)")
+    hour: int = Field(2, ge=0, le=23)
+    minute: int = Field(0, ge=0, le=59)
+    weekday: str = Field("mon", description="weekly only: mon .. sun")
+
+
+@router.put("/scheduler/jobs/{job}", tags=["Scheduler"])
+def set_scheduler_job(job: str, body: ScheduleSet):
+    """CHG-034: set one job's schedule from the application.
+
+    Writes config/scheduler_overrides.yml (the shipped scheduler.yml is never edited); the
+    scheduler process re-reads that file within ten seconds. Answers with the job as
+    GET /scheduler/jobs now reports it, next firing time included.
+    """
+    from scheduler import overrides
+    sched = _sched()
+    jobs = sched.load_scheduler_config().get("jobs") or {}
+    if job not in jobs:
+        raise HTTPException(404, f"Unknown job '{job}'; GET /scheduler/jobs lists them")
+    if job not in sched.JOB_MAPPING:
+        raise HTTPException(400, f"Job '{job}' has no function mapped; it cannot be scheduled")
+    try:
+        overrides.set_job(job, body.mode, body.hour, body.minute, body.weekday)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    c = (sched.load_scheduler_config().get("jobs") or {})[job]
+    nxt, err = _next_run(sched, c)
+    return {"job": job, "enabled": bool(c.get("enabled")), "trigger": c.get("trigger"),
+            "schedule": c.get("schedule"), "source": c.get("source", "config"), "next_run": nxt,
+            "config_error": err, "timezone": sched.TIMEZONE,
+            "note": "the scheduler process picks the change up within ten seconds"}
+
+
 @router.get("/scheduler/jobs", tags=["Scheduler"])
 def scheduler_jobs():
-    """The schedule in config/scheduler.yml, with the next firing time worked out from it.
+    """The schedule in config/scheduler.yml with the application's overrides laid over it
+    (CHG-034), and the next firing time worked out from it.
 
     The scheduler itself is a separate process (`python scheduler/scheduler.py`); this
     endpoint reads its CONFIG and cannot tell whether that process is running.
     """
-    from apscheduler.triggers.cron import CronTrigger
-    from scheduler import scheduler as sched
-
+    sched = _sched()
     cfg = sched.load_scheduler_config().get("jobs") or {}
     last = {}
     with _repo._get_conn() as conn:
@@ -179,21 +234,13 @@ def scheduler_jobs():
             last[job] = {"run_id": rid, "state": r[0], "finished_at": run_store._iso(r[1]), "alert_level": r[2]}
     out = []
     for name, c in cfg.items():
-        nxt, err = None, None
-        if c.get("enabled") and c.get("trigger") == "cron":
-            try:
-                trig = CronTrigger(timezone=sched.TIMEZONE, **(c.get("schedule") or {}))
-                from datetime import timezone as _tz
-                nxt = trig.get_next_fire_time(None, datetime.now(_tz.utc))
-                nxt = nxt.isoformat() if nxt else None
-            except Exception as e:
-                err = f"{type(e).__name__}: {e}"
+        nxt, err = _next_run(sched, c)
         mapped = name in sched.JOB_MAPPING
         out.append({"job": name, "enabled": bool(c.get("enabled")), "trigger": c.get("trigger"),
-                    "schedule": c.get("schedule"), "next_run": nxt, "mapped_to_a_function": mapped,
-                    "last_run": last.get(name), "config_error": err})
+                    "schedule": c.get("schedule"), "source": c.get("source", "config"), "next_run": nxt,
+                    "mapped_to_a_function": mapped, "last_run": last.get(name), "config_error": err})
     return {"timezone": sched.TIMEZONE, "execution_mode": sched.EXECUTION_MODE,
-            "note": "read from config/scheduler.yml; the scheduler runs as its own process",
+            "note": "read from config/scheduler.yml plus config/scheduler_overrides.yml; the scheduler runs as its own process",
             "jobs": out}
 
 
