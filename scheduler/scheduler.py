@@ -285,8 +285,10 @@ def load_scheduler_config():
     with open(config_path, "r") as f:
         cfg = yaml.safe_load(f) or {}
     # CHG-034: what the application set from the Sync Configuration page lies over the shipped file
-    from scheduler import overrides
+    from scheduler import overrides, scope
     cfg["jobs"] = overrides.merged(cfg.get("jobs") or {}, overrides.read())
+    # CHG-038: jobs whose regulators the installation does not follow are switched off
+    cfg["jobs"] = scope.apply(cfg["jobs"], scope.read())
     return cfg
 
 
@@ -324,6 +326,9 @@ def register_jobs(scheduler, jobs: dict) -> int:
         logger.info(f"Loaded job: {job_name.upper()}")
         logger.info(f"  Trigger: {trigger}")
         logger.info(f"  Schedule: {schedule}{'  (set from the application)' if job_cfg.get('source') == 'app' else ''}")
+    out_of_scope = [n for n, c in jobs.items() if c.get("source") == "scope"]
+    if out_of_scope:
+        logger.info(f"Out of the installation's scope (CHG-038), not scheduled: {', '.join(sorted(out_of_scope))}")
     return jobs_added
 
 
@@ -556,16 +561,17 @@ if __name__ == "__main__":
 
     logger.info("\nScheduler is running. Press Ctrl+C to stop.")
 
-    # Keep running; CHG-034: when the application writes config/scheduler_overrides.yml, load it
-    from scheduler import overrides
-    seen = overrides.mtime()
+    # Keep running; CHG-034: when the application writes config/scheduler_overrides.yml, load it;
+    # CHG-038: the same for config/sync_scope.yml
+    from scheduler import overrides, scope
+    seen = (overrides.mtime(), scope.mtime())
     try:
         while True:
             time.sleep(10)
-            now = overrides.mtime()
+            now = (overrides.mtime(), scope.mtime())
             if now != seen:
                 seen = now
-                logger.info(f"{overrides.FILE_NAME} changed: reloading the jobs")
+                logger.info(f"{overrides.FILE_NAME} or {scope.FILE_NAME} changed: reloading the jobs")
                 n = reload_jobs(scheduler)
                 logger.info(f"Scheduler now runs {n} job(s)")
                 for job in scheduler.get_jobs():

@@ -271,3 +271,31 @@ is one more GROUP BY over `run_changes` for the filtered run ids. Nothing else
 in the response changes. `storage/run_store.pending_sql` and `pending_totals`
 build and read it; `tests/test_chg037_runs_pending_totals.py` covers them and
 the listing without a database.
+
+## 11. The installation's sync scope (CHG-038)
+
+Each installation of the suite serves one client, and that client chooses
+which regulators it follows. Before this change the choice lived in the
+browser of whoever made it: another person saw their own, and the scheduler
+ran every regulator in `config/scheduler.yml` regardless. The scope is now one
+record on the API, `config/sync_scope.yml`, machine-written and git-ignored:
+
+| Route | Permission at the gateway | What it does |
+|---|---|---|
+| `GET /sync/scope` | UC2.LIBRARY:VIEW | the record; `set: false` means every regulator is followed |
+| `PUT /sync/scope` | UC2.SYNC:EDIT | `{"country": "Egypt", "regulators": ["Central Bank of Egypt (CBE)", ...]}`; names, keys or acronyms as `GET /trigger/regulators` lists them |
+| `DELETE /sync/scope` | UC2.SYNC:EDIT | follow every regulator again |
+
+On `PUT` each name is resolved against the regulator registry; the scheduler
+jobs of every regulator left out are written to the record as
+`jobs_out_of_scope`. A job several regulators share (the cheap-probes sweep)
+stays while any of them is in scope; a job with no regulator (the staleness
+check, the legacy pipelines) is never touched. Who set it comes from the
+gateway's identity headers. The scheduler process watches the file as it does
+CHG-034's overrides and, within ten seconds, stops scheduling the jobs listed;
+`GET /scheduler/jobs` reports those jobs with `source: scope`. A regulator the
+crawler team adds later runs until the scope is saved again. A name the
+registry does not know is kept for display and switches nothing.
+
+`scheduler/scope.py` holds the record's reading, writing and the job rule;
+`tests/test_chg038_sync_scope.py` covers it and the routes without a database.
