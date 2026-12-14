@@ -1,6 +1,18 @@
 # Gateway changes needed for the UC-2 module (as of 2026-12-14)
 
-For the owner of `compliance-suite-gateway`. Nothing in UC-2 or the front end
+For the owner of `compliance-suite-gateway`.
+
+**Update, 2026-12-14 evening:** items 1, 2 and 6 are done on the branch
+`feature/uc2-routes-health-key` of the gateway repository, from `main` at
+63e0dee: the route lines, the generated configuration, the key line in
+`build_limits.py` and `secrets.conf.example`, the Docker mount for UC-2, the
+README paragraph and the route-count tests (228 pass). Checked live through
+nginx: the five routes answer 200 for an account with the codes and 403
+without; `nginx -t` is clean. What is left for the owner is to review and
+merge that branch, and to put UC-2's key value in the real `secrets.conf` on
+each gateway machine. Items 3, 4, 5 and 7 are unchanged.
+
+Nothing in UC-2 or the front end
 needs to change for any item here; each is a rule line, a limit or a seed
 decision on the gateway side. Items 1 to 3 are rule lines and take minutes;
 item 4 asks for nothing; item 5 is for information while management's
