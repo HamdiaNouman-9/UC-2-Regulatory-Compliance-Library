@@ -358,6 +358,30 @@ def _counts(cur, run_ids: List[int]) -> Dict[int, dict]:
     return out
 
 
+def pending_sql(where: str) -> str:
+    """CHG-037: the changes still awaiting a decision across every run the
+    listing's filters match, by change type and run, whatever page is asked for.
+    `where` is the listing's own clause over run_results, unqualified, so it is
+    applied in a sub-select rather than a join."""
+    return ("SELECT change_type, run_id, COUNT(*) FROM run_changes "
+            f"WHERE decision = 'pending' AND run_id IN (SELECT run_id FROM run_results WHERE {where}) "
+            "GROUP BY change_type, run_id")
+
+
+def pending_totals(cur, where: str, args: list) -> dict:
+    """CHG-037: {new, modified, deleted, runs}: pending changes by type over the
+    filtered runs, and how many of those runs hold at least one."""
+    cur.execute(pending_sql(where), *args)
+    out: Dict[str, int] = {t: 0 for t in CHANGE_TYPES}
+    runs = set()
+    for typ, rid, n in cur.fetchall():
+        if typ in out:
+            out[typ] += int(n)
+            runs.add(rid)
+    out["runs"] = len(runs)
+    return out
+
+
 def list_runs(repo, regulator: Optional[str] = None, job: Optional[str] = None,
               state: Optional[str] = None, alert: Optional[str] = None,
               limit: int = 50, offset: int = 0) -> dict:
@@ -379,9 +403,10 @@ def list_runs(repo, regulator: Optional[str] = None, job: Optional[str] = None,
                     f"ORDER BY run_id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", *args, offset, limit)
         rows = [_run_row(r) for r in cur.fetchall()]
         counts = _counts(cur, [r["run_id"] for r in rows])
+        pending = pending_totals(cur, " AND ".join(where), args)  # CHG-037: over every matching run
     for r in rows:
         r["changes"] = counts.get(r["run_id"])
-    return {"total": total, "limit": limit, "offset": offset, "runs": rows}
+    return {"total": total, "limit": limit, "offset": offset, "runs": rows, "pending": pending}
 
 
 def get_run(repo, run_id: int) -> Optional[dict]:
