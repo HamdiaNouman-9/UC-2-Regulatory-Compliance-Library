@@ -192,3 +192,37 @@ change the gateway, remove `GATEWAY_KEY_PREVIOUS`, restart. The bundled web
 page at `/` calls this API directly, so with the check on it works only through
 the gateway; the suite's own front end already does. Design and measurements:
 `docs/chg_033_gateway_key_check.md`.
+
+## 7. Search, date range and sort across the whole list (CHG-036)
+
+`GET /regulations` pages by `limit` and `offset`. Before this change a client that
+searched, filtered by date or sorted did so on the page it had, so a search on
+page 1 never found a record on page 4. The route now takes five more query
+parameters and applies them in the database, across every row that matches the
+country and regulator filters, before paging:
+
+| Parameter | Meaning |
+|---|---|
+| `q` | text, up to 200 characters, matched anywhere (case-insensitive) in the title, reference number, reference key, regulator, folder title or stored category |
+| `published_from` | ISO date `YYYY-MM-DD`; rows published on or after it |
+| `published_to` | ISO date; rows published on or before it |
+| `sort` | `created_at` (default), `published_date`, `title`, `regulator`, `reference_no` or `category_title` |
+| `order` | `asc` or `desc` (default) |
+
+Rows without a value for the sort column come last in either direction, so a
+date sort does not bury a page behind the third of the library that has no
+published date. Ties fall back to `created_at`, newest first. The LIKE
+wildcards in `q` are escaped, so the text is matched literally. A value the
+route cannot use (an unknown `sort`, a date not written as ISO, a range that
+ends before it starts, `q` over 200 characters) is refused with `422` before
+any query runs. The total and the per-country totals come from one GROUP BY
+over the same filtered set as the page, so the three agree; a text search is
+two scans of the table (page and totals), about two seconds on 47,000 rows.
+
+Each row in the page now carries `position`, its place in the ordered page.
+The response groups the page by country, which loses the order; a client
+sorts the rows by `position` to put it back. The `filters` object echoes the
+five parameters. Nothing changes for a caller that sends none of them.
+
+The helpers that build the SQL fragments are in `apis/list_query.py` and are
+covered by `tests/test_chg036_regulations_list_query.py` (no database needed).

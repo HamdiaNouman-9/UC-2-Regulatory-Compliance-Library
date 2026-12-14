@@ -2118,16 +2118,40 @@ def get_regulations(
     limit: Optional[int] = Query(None, ge=1),
     offset: int = Query(0, ge=0),
     lang: str = Query("en"),
+    q: Optional[str] = Query(
+        None, max_length=200,
+        description="Text to search for across every matching row (not just this page): "
+                    "title, reference number, reference key, regulator, folder title and "
+                    "stored category, case-insensitive, matched anywhere in the value."),
+    published_from: Optional[str] = Query(
+        None, description="ISO date (YYYY-MM-DD); only rows published on or after it."),
+    published_to: Optional[str] = Query(
+        None, description="ISO date (YYYY-MM-DD); only rows published on or before it."),
+    sort: str = Query(
+        "created_at", description="created_at (default), published_date, title, regulator, "
+                                  "reference_no or category_title. Rows without a value for "
+                                  "the chosen column come last either way."),
+    order: str = Query("desc", description="asc or desc (default)."),
 ):
     """Regulations grouped by country. regulator accepts multiple values;
     country takes exactly one -- see their own descriptions above for how
     they combine. Leave limit unset for everything matching the filter, in
-    one response, sorted by published_date desc; pass it to page instead.
+    one response; pass it to page instead. q, published_from, published_to,
+    sort and order apply across every matching row before paging, so a
+    search or a sort covers the whole library, not the page in hand.
     """
     from utils.countries import resolve_country, resolve_regulator, regulators_for_country, country_for
+    from apis.list_query import ListQueryError, list_filters, order_sql
 
     lang = _validate_lang(lang)
     try:
+        # CHG-036: search, date range and sort are validated before anything touches
+        # the database; a bad value is the caller's to fix (422), not a 500.
+        try:
+            list_clauses, list_params = list_filters(q, published_from, published_to)
+            order_by = order_sql(sort, order)
+        except ListQueryError as e:
+            raise HTTPException(status_code=422, detail=str(e))
         # country -> canonical name, rejecting anything that matches neither
         # a name nor a code -- silently ignoring a typo'd country is worse
         # than telling the caller it matched nothing.
@@ -2168,6 +2192,8 @@ def get_regulations(
             cache_key = (
                 f"GET /regulations?regulator={sorted(regulator or [])}"
                 f"&country={country}&limit={limit}&offset={offset}"
+                f"&q={q}&published_from={published_from}&published_to={published_to}"
+                f"&sort={sort}&order={order}"
             )
             cached = _get_ar_cache(cache_key)
             if cached:
@@ -2176,7 +2202,15 @@ def get_regulations(
                     media_type="application/json",
                 )
 
-        def _where(alias_prefix: str = "r.") -> Tuple[str, list]:
+        # Every query below (page, count, per-country totals) reads the same
+        # FROM: the regulations row joined to its folder, so the search can
+        # see the folder title and the three answers agree with each other.
+        from_sql = (
+            "FROM regulations r "
+            "LEFT JOIN compliancecategory cc ON r.compliancecategory_id = cc.compliancecategory_id"
+        )
+
+        def _where() -> Tuple[str, list]:
             clauses, params = [], []
             if effective_regulators is not None:
                 if not effective_regulators:
@@ -2185,8 +2219,10 @@ def get_regulations(
                     clauses.append("1 = 0")
                 else:
                     placeholders = ", ".join("?" for _ in effective_regulators)
-                    clauses.append(f"UPPER({alias_prefix}regulator) IN ({placeholders})")
+                    clauses.append(f"UPPER(r.regulator) IN ({placeholders})")
                     params.extend(sorted(effective_regulators))
+            clauses.extend(list_clauses)
+            params.extend(list_params)
             return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
         where_sql, where_params = _where()
@@ -2198,14 +2234,11 @@ def get_regulations(
         fetch_clause = " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else " OFFSET ? ROWS"
         page_params = [offset, limit] if limit is not None else [offset]
 
-        # Sorted by created_at, not published_date -- checked directly:
-        # published_date is NULL on 2,692 rows and present-but-unparseable
-        # (TRY_CONVERT fails) on another 336, ~a third of the table. SQL
-        # Server sorts NULL as the lowest value, so DESC pushed every one of
-        # those rows to the very last page, invisible under any real `limit`.
-        # created_at has zero NULLs and zero unparseable values -- it's set
-        # by the crawler/orchestrator at insert time, not scraped off a
-        # source page, so it can't have the same gap.
+        # Default order is created_at desc, not published_date: published_date
+        # is NULL on 2,692 rows and unparseable on another 336, about a third
+        # of the table, and created_at has neither gap. When the caller sorts
+        # by another column, apis/list_query.py puts the rows without a value
+        # last in either direction, so they never swallow a page.
         query = f"""
             SELECT r.id, r.ref_key, r.regulator, r.source_system, r.category, r.title, r.document_url,
                    r.document_html, TRY_CONVERT(DATETIME, r.published_date, 103) AS published_date,
@@ -2213,10 +2246,9 @@ def get_regulations(
                    r.extra_meta, TRY_CAST(r.created_at AS DATETIME) AS created_at,
                    TRY_CAST(r.updated_at AS DATETIME) AS updated_at, r.compliancecategory_id,
                    cc.title AS category_title, cc.parentid AS category_parent_id, cc.type AS category_type
-            FROM regulations r
-            LEFT JOIN compliancecategory cc ON r.compliancecategory_id = cc.compliancecategory_id
+            {from_sql}
             {where_sql}
-            ORDER BY TRY_CAST(r.created_at AS DATETIME) DESC{fetch_clause}
+            {order_by}{fetch_clause}
         """
         params = where_params + page_params
 
@@ -2228,7 +2260,11 @@ def get_regulations(
             raw_rows = [row_to_dict(row, columns) for row in rows]
 
             regulations = []
-            for reg_dict in raw_rows:
+            for position, reg_dict in enumerate(raw_rows):
+                # the response groups this page by country, which loses the
+                # order the caller asked for; `position` is the row's place in
+                # the ordered page so a client can put it back together
+                reg_dict["position"] = position
                 if reg_dict.get("document_html"):
                     reg_dict["document_html"] = reg_dict["document_html"].replace('\\"', '"')
                 if reg_dict.get("doc_path"):
@@ -2253,21 +2289,21 @@ def get_regulations(
                 }
                 regulations.append(reg_dict)
 
-            count_where_sql, count_where_params = _where()
-            cursor.execute(f"SELECT COUNT(*) FROM regulations r{count_where_sql}", count_where_params)
-            total_count = cursor.fetchone()[0]
-
             # Per-country totals across ALL matching rows, not just this page
             # -- one GROUP BY, then bucket each regulator's count under its
             # country in Python, rather than fetching every row just to count.
-            group_where_sql, group_where_params = _where(alias_prefix="")
+            # The overall total is the same rows summed, not a second COUNT:
+            # with a text search each pass over the table is a LIKE scan,
+            # and this saves one of the three.
             cursor.execute(
-                f"SELECT regulator, COUNT(*) FROM regulations{group_where_sql} GROUP BY regulator",
-                group_where_params)
+                f"SELECT r.regulator, COUNT(*) {from_sql}{where_sql} GROUP BY r.regulator",
+                where_params)
             country_totals: Dict[str, int] = {}
+            total_count = 0
             for reg_name, cnt in cursor.fetchall():
                 bucket = country_for(reg_name) or "Unlisted"
                 country_totals[bucket] = country_totals.get(bucket, 0) + cnt
+                total_count += cnt
 
         if lang == "ar":
             regulations = [translate_regulation(reg, lang) for reg in regulations]
@@ -2291,6 +2327,9 @@ def get_regulations(
             "lang": lang,
             "filters": {
                 "regulator": regulator, "country": resolved_country,
+                "q": (q or "").strip() or None,
+                "published_from": published_from or None, "published_to": published_to or None,
+                "sort": sort, "order": order,
             },
             "data": grouped,
             "pagination": {
