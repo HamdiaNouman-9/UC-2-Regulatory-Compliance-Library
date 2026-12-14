@@ -20,6 +20,8 @@ __pycache__/
 # ---- crawl outputs / generated data (large, regenerated locally) ----
 # CHG-034: schedules set from the application (machine-written)
 config/scheduler_overrides.yml
+# CHG-038: the installation's sync scope (machine-written)
+config/sync_scope.yml
 output/
 outputs/
 downloads/

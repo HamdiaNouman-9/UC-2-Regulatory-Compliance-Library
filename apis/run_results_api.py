@@ -10,6 +10,9 @@
     GET  /alerts                            runs that raised a warning or critical alert
     GET  /scheduler/jobs                    what config/scheduler.yml (plus the application's overrides) schedules and when it fires next
     PUT  /scheduler/jobs/{job}              CHG-034: set a job's schedule from the application (daily, weekly, off, default)
+    GET  /sync/scope                        CHG-038: which regulators this installation follows
+    PUT  /sync/scope                        CHG-038: set them; the jobs of the others are not scheduled
+    DELETE /sync/scope                      CHG-038: follow every regulator again
     GET  /metrics                           request counts and latency, job history, table sizes
 
 The frontend flow: trigger with POST /trigger/regulators, poll GET /trigger/regulators/status
@@ -23,7 +26,7 @@ from datetime import datetime
 from threading import Lock
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from storage import run_store
@@ -214,6 +217,76 @@ def set_scheduler_job(job: str, body: ScheduleSet):
             "schedule": c.get("schedule"), "source": c.get("source", "config"), "next_run": nxt,
             "config_error": err, "timezone": sched.TIMEZONE,
             "note": "the scheduler process picks the change up within ten seconds"}
+
+
+# --------------------------------------------------------------------------- #
+#  sync scope (CHG-038)                                                        #
+# --------------------------------------------------------------------------- #
+
+def _registry():
+    """The regulator registry and the name resolver, imported on demand (the pipeline API
+    module is the one that includes this router); tests replace this."""
+    from apis import pipeline_api
+    return pipeline_api.REGULATOR_REGISTRY, pipeline_api._resolve_regulator_key
+
+
+class ScopeSet(BaseModel):
+    """CHG-038: the body of PUT /sync/scope."""
+    country: Optional[str] = Field(None, max_length=200, description="the client's country library, for display")
+    regulators: List[str] = Field(..., min_length=1, max_length=200,
+                                  description="regulator display names (as GET /trigger/regulators lists them), keys or acronyms")
+
+
+def _scope_view(rec: dict) -> dict:
+    return {"set": bool(rec), "country": rec.get("country"), "regulators": rec.get("regulators") or [],
+            "keys": rec.get("keys") or [], "jobs_out_of_scope": rec.get("jobs_out_of_scope") or [],
+            "set_by": rec.get("set_by"), "set_at": rec.get("set_at"),
+            "note": ("every regulator is followed; PUT /sync/scope narrows it" if not rec
+                     else "the jobs listed are not scheduled; the scheduler process applies a change within ten seconds")}
+
+
+@router.get("/sync/scope", tags=["Scheduler"])
+def get_sync_scope():
+    """CHG-038: which regulators this installation follows. `set` false means no scope has
+    been saved and every regulator runs as shipped."""
+    from scheduler import scope
+    return _scope_view(scope.read())
+
+
+@router.put("/sync/scope", tags=["Scheduler"])
+def set_sync_scope(body: ScopeSet, request: Request):
+    """CHG-038: set the installation's scope from the application.
+
+    Each name is resolved against the regulator registry (key, display name or acronym);
+    a name the registry does not know is kept for display but has no job to switch. The
+    scheduler jobs of every regulator left out are written to the record as
+    `jobs_out_of_scope` and the scheduler process stops scheduling them within ten
+    seconds. Who set it comes from the gateway's identity headers.
+    """
+    from scheduler import scope
+    registry, resolve = _registry()
+    keys = []
+    for name in body.regulators:
+        k = resolve(name)
+        if k:
+            keys.append(k)
+    out = scope.jobs_out_of_scope(keys, registry)
+    who = request.headers.get("X-User-Name") or request.headers.get("X-User-ID") or "unknown"
+    try:
+        rec = scope.set_scope(body.country, body.regulators, keys, out, who)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return _scope_view(rec)
+
+
+@router.delete("/sync/scope", tags=["Scheduler"])
+def clear_sync_scope():
+    """CHG-038: follow every regulator again (the record is removed)."""
+    from scheduler import scope
+    existed = scope.clear()
+    view = _scope_view({})
+    view["cleared"] = existed
+    return view
 
 
 @router.get("/scheduler/jobs", tags=["Scheduler"])
