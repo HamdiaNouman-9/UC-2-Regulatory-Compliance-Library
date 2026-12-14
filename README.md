@@ -250,3 +250,24 @@ five parameters. Nothing changes for a caller that sends none of them.
 
 The helpers that build the SQL fragments are in `apis/list_query.py` and are
 covered by `tests/test_chg036_regulations_list_query.py` (no database needed).
+
+## 10. Pending totals on the run listing (CHG-037)
+
+`GET /runs` pages by `limit` and `offset`, and each run carries its own change
+counts. A client that wanted "changes awaiting review" summed the counts of the
+page it had, so the figure stopped at the page's limit: the suite's Overview
+and Update Queue read the newest 100 runs and would have under-counted once more
+than 100 syncs had run. The response now carries `pending`, summed in the
+database over every run the `regulator`, `job`, `state` and `alert` filters
+match, whatever the page:
+
+```json
+"pending": {"new": 6, "modified": 1, "deleted": 0, "runs": 3}
+```
+
+`new`, `modified` and `deleted` are the changes of that type still awaiting a
+decision; `runs` is how many of the matching runs hold at least one. The block
+is one more GROUP BY over `run_changes` for the filtered run ids. Nothing else
+in the response changes. `storage/run_store.pending_sql` and `pending_totals`
+build and read it; `tests/test_chg037_runs_pending_totals.py` covers them and
+the listing without a database.

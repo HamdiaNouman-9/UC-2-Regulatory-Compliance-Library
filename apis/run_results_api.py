@@ -87,6 +87,10 @@ def _guard(fn, *a, **k):
 def list_runs(regulator: Optional[str] = None, job: Optional[str] = None, state: Optional[str] = None,
               alert: Optional[str] = Query(None, description="none | info | warning | critical"),
               limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    """One page of runs, newest first, each with its own change counts. `pending`
+    (CHG-037) sums the changes still awaiting a decision over every run the filters
+    match, not only the page: {new, modified, deleted, runs}, the last being how
+    many runs hold at least one."""
     return _guard(run_store.list_runs, regulator=regulator, job=job, state=state, alert=alert,
                   limit=limit, offset=offset)
 
