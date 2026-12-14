@@ -283,7 +283,55 @@ def load_scheduler_config():
     logger.info(f"Loading scheduler config from: {config_path}")
 
     with open(config_path, "r") as f:
-        return yaml.safe_load(f)
+        cfg = yaml.safe_load(f) or {}
+    # CHG-034: what the application set from the Sync Configuration page lies over the shipped file
+    from scheduler import overrides
+    cfg["jobs"] = overrides.merged(cfg.get("jobs") or {}, overrides.read())
+    return cfg
+
+
+def register_jobs(scheduler, jobs: dict) -> int:
+    """Add every enabled, mapped job of ``jobs`` to ``scheduler``; the number added."""
+    jobs_added = 0
+    for job_name, job_cfg in jobs.items():
+        if not job_cfg.get("enabled", False):
+            logger.info(f"Skipping disabled job: {job_name}")
+            continue
+
+        # Get the job function
+        job_func = JOB_MAPPING.get(job_name)
+        if not job_func:
+            logger.warning(f"No function mapped for job: {job_name}")
+            continue
+
+        trigger = job_cfg.get("trigger")
+        schedule = job_cfg.get("schedule", {})
+
+        # Add job to scheduler
+        scheduler.add_job(
+            job_func,
+            trigger=trigger,
+            id=f"{job_name}_job",
+            name=job_name.upper(),
+            max_instances=1,
+            replace_existing=True,
+            misfire_grace_time=6 * 60 * 60,  # 6 hours
+            coalesce=False,
+            **schedule
+        )
+
+        jobs_added += 1
+        logger.info(f"Loaded job: {job_name.upper()}")
+        logger.info(f"  Trigger: {trigger}")
+        logger.info(f"  Schedule: {schedule}{'  (set from the application)' if job_cfg.get('source') == 'app' else ''}")
+    return jobs_added
+
+
+def reload_jobs(scheduler) -> int:
+    """CHG-034: drop every job and register them again from the config plus the overrides."""
+    for job in scheduler.get_jobs():
+        job.remove()
+    return register_jobs(scheduler, load_scheduler_config().get("jobs", {}))
 
 
 # ==============================================================
@@ -488,38 +536,7 @@ if __name__ == "__main__":
     jobs = config.get("jobs", {})
 
     # Add jobs to scheduler
-    jobs_added = 0
-    for job_name, job_cfg in jobs.items():
-        if not job_cfg.get("enabled", False):
-            logger.info(f"Skipping disabled job: {job_name}")
-            continue
-
-        # Get the job function
-        job_func = JOB_MAPPING.get(job_name)
-        if not job_func:
-            logger.warning(f"No function mapped for job: {job_name}")
-            continue
-
-        trigger = job_cfg.get("trigger")
-        schedule = job_cfg.get("schedule", {})
-
-        # Add job to scheduler
-        scheduler.add_job(
-            job_func,
-            trigger=trigger,
-            id=f"{job_name}_job",
-            name=job_name.upper(),
-            max_instances=1,
-            replace_existing=True,
-            misfire_grace_time=6 * 60 * 60,  # 6 hours
-            coalesce=False,
-            **schedule
-        )
-
-        jobs_added += 1
-        logger.info(f"Loaded job: {job_name.upper()}")
-        logger.info(f"  Trigger: {trigger}")
-        logger.info(f"  Schedule: {schedule}")
+    jobs_added = register_jobs(scheduler, jobs)
 
     if jobs_added == 0:
         logger.warning("No jobs were added to the scheduler!")
@@ -539,10 +556,21 @@ if __name__ == "__main__":
 
     logger.info("\nScheduler is running. Press Ctrl+C to stop.")
 
-    # Keep running
+    # Keep running; CHG-034: when the application writes config/scheduler_overrides.yml, load it
+    from scheduler import overrides
+    seen = overrides.mtime()
     try:
         while True:
             time.sleep(10)
+            now = overrides.mtime()
+            if now != seen:
+                seen = now
+                logger.info(f"{overrides.FILE_NAME} changed: reloading the jobs")
+                n = reload_jobs(scheduler)
+                logger.info(f"Scheduler now runs {n} job(s)")
+                for job in scheduler.get_jobs():
+                    next_run = job.next_run_time.strftime("%Y-%m-%d %H:%M:%S") if job.next_run_time else "N/A"
+                    logger.info(f"  - {job.name}: Next run at {next_run}")
     except (KeyboardInterrupt, SystemExit):
         logger.info("\nShutting down scheduler...")
         scheduler.shutdown()

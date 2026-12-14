@@ -192,3 +192,17 @@ change the gateway, remove `GATEWAY_KEY_PREVIOUS`, restart. The bundled web
 page at `/` calls this API directly, so with the check on it works only through
 the gateway; the suite's own front end already does. Design and measurements:
 `docs/chg_033_gateway_key_check.md`.
+
+## 7. Schedules set from the application (CHG-034)
+
+`config/scheduler.yml` is the shipped schedule of every job and is never edited
+by the application. What a person sets on the suite's Sync Configuration page
+goes through `PUT /scheduler/jobs/{job}` into `config/scheduler_overrides.yml`
+(machine-written, git-ignored): daily at a time, weekly on a day at a time, off,
+or default (the shipped schedule again). `GET /scheduler/jobs` reports the
+result with `source: app` on the jobs set this way, and the scheduler process
+(`python scheduler/scheduler.py`) re-reads the file within ten seconds of a
+change, so no restart is needed. Deleting the file puts every job back on the
+shipped schedule. The gateway exposes the route under `UC2.SYNC:EDIT`. Design:
+`docs/chg_034_scheduler_route.md`.
+
