@@ -64,6 +64,7 @@ MSSQL_USERNAME=...      # leave both blank to use Windows authentication
 MSSQL_PASSWORD=...
 OPENROUTER_API_KEY=...  # only for LLM analysis
 GATEWAY_KEY=...         # CHG-033: the suite gateway's key; unset = check off (section 6)
+API_SCHEDULER=on        # CHG-035: off = this process starts no scheduler thread (section 7)
 ```
 
 Check: `python -c "import pyodbc; print(pyodbc.drivers())"` must list the driver.
@@ -205,4 +206,14 @@ result with `source: app` on the jobs set this way, and the scheduler process
 change, so no restart is needed. Deleting the file puts every job back on the
 shipped schedule. The gateway exposes the route under `UC2.SYNC:EDIT`. Design:
 `docs/chg_034_scheduler_route.md`.
+## 8. The in-API scheduler switch (CHG-035)
+
+At start-up the API starts a thread of its own that runs the `pipeline_schedule`
+rows (`POST /schedule`) and the reattempts. Any copy of the API pointed at a
+database therefore crawls and writes into it, which is wrong for a developer's
+copy or a second instance run against the shared database. `API_SCHEDULER=off`
+in `.env` keeps that thread from starting; a warning at start-up says so. Unset,
+or any other value, it starts as before. The monitor jobs are not affected: they
+run from the separate scheduler process (`python scheduler/scheduler.py`), which
+is only started on purpose. Design: `docs/chg_035_scheduler_off_switch.md`.
 
