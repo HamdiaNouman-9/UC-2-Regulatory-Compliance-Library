@@ -16,7 +16,11 @@ one. With neither set the check is OFF and a warning is logged at start-up,
 so the API can be released before the gateway carries the key.
 
 ``/health`` stays open: it returns no data, and host monitoring probes it
-without a key. Everything else, including the review router and ``/metrics``,
+without a key. The suite starts this API with uvicorn's ``--root-path
+/crawlerapi``, under which the request path arrives as ``/crawlerapi/health``,
+so the open-path check compares the path with the root path removed (the
+gateway owner's security test found ``/health`` refused under that option).
+Everything else, including the review router and ``/metrics``,
 is behind the check. A refused call is answered 401 with the usual
 ``{"detail": ...}`` body and logged (method, path, caller address; never the
 key presented), and does not reach the per-route metrics.
@@ -63,6 +67,15 @@ def accepted(presented: str, keys: Iterable[str]) -> bool:
     return any(hmac.compare_digest(shown, k.encode("utf-8")) for k in keys)
 
 
+def app_path(request: Request) -> str:
+    """The request path as the routes see it: the root path (uvicorn ``--root-path``) removed when present."""
+    path = request.url.path
+    root = request.scope.get("root_path") or ""
+    if root and path.startswith(root):
+        path = path[len(root):] or "/"
+    return path
+
+
 def install(app: FastAPI, keys: Optional[Iterable[str]] = None) -> Tuple[str, ...]:
     """Adds the check to ``app``. Keys come from the environment unless given; the active set is kept on
     ``app.state.gateway_keys`` so it can be read (or changed in a test) after installation."""
@@ -77,7 +90,7 @@ def install(app: FastAPI, keys: Optional[Iterable[str]] = None) -> Tuple[str, ..
     @app.middleware("http")
     async def _gateway_key(request: Request, call_next):
         wanted = request.app.state.gateway_keys
-        if wanted and request.url.path not in OPEN_PATHS:
+        if wanted and app_path(request) not in OPEN_PATHS:
             if not accepted(presented_key(request.headers.get("authorization")), wanted):
                 client = request.client.host if request.client else "?"
                 log.warning("refused %s %s from %s: no valid gateway key", request.method, request.url.path, client)

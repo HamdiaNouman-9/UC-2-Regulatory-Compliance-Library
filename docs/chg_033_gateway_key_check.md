@@ -55,6 +55,10 @@ Measured 2026-12-10 on this laptop, every service running and the gateway on
    API's `.env` and the gateway's secrets file.
 5. **README** sections 1 and 6 and the security note in section 2.
 
+**Fix, 2026-12-15** to `apis/gateway_key.py` (found by the gateway owner's security test, report §3): the suite starts this API with uvicorn's `--root-path /crawlerapi`, under which the request path arrives as `/crawlerapi/health`, so the open-path check compared the wrong string and a monitoring probe without the key got 401. The check now compares the path with the root path removed (`app_path`). Nothing was exposed; every other route behaved as intended.
+
+Live, 2026-12-15, a copy of the API on port 8001 with a test key and `--root-path /crawlerapi`: `GET /health` without a key 200; `GET /regulations` 401 without the key, 200 with it; `GET /metrics` without a key 401.
+
 Nothing else changes: no route, no model, no database access, no front-end
 change. The front end's calls already go through the gateway, which will add
 the header for it.
@@ -97,12 +101,12 @@ developer's change.
 
 ## Verified
 
-- `tests/test_chg033_gateway_key.py`: 26 tests, no database. Reading the
+- `tests/test_chg033_gateway_key.py`: 27 tests, no database. Reading the
   configuration (order, blanks, unset, process environment); the header
   (scheme case, Basic, bare value, empty); the compare (current, previous,
   prefix, longer, empty); on a small app: no header, wrong key, wrong
-  scheme, current and previous key, writes, `/health` open, unknown path
-  refused before routing, check off with no key and its warning, no warning
+  scheme, current and previous key, writes, `/health` open (also under
+  `--root-path /crawlerapi`), unknown path refused before routing, check off with no key and its warning, no warning
   when on, refusal logged without the key, keys changed after install; on
   the real API object: the check is installed, the root route refuses and
   serves by key.

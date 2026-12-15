@@ -132,6 +132,25 @@ def test_health_stays_open():
     assert c.get("/health", headers={"Authorization": "Bearer wrong"}).status_code == 200
 
 
+def test_health_stays_open_under_a_root_path():
+    """The suite runs the API with ``--root-path /crawlerapi``; the path then arrives as /crawlerapi/health."""
+    app = FastAPI()
+
+    @app.get("/health")
+    def health():
+        return {"status": "healthy"}
+
+    @app.get("/regulations")
+    def regulations():
+        return {"data": []}
+
+    gateway_key.install(app, ("k1",))
+    c = TestClient(app, root_path="/crawlerapi")
+    assert c.get("/crawlerapi/health").status_code == 200
+    assert c.get("/crawlerapi/regulations").status_code == 401
+    assert c.get("/crawlerapi/regulations", headers={"Authorization": "Bearer k1"}).status_code == 200
+
+
 def test_unknown_path_is_refused_before_routing():
     # a scanner gets the same 401 for a path that exists and one that does not
     c = small_app(("k1",))
