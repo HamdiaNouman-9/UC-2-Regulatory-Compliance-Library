@@ -15,7 +15,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from dynamic_crawler.formfill.textinput import (  # noqa: E402
-    containment, decide, is_file_url, same_content,
+    containment, decide, is_file_url, is_image_url, same_content,
 )
 
 LAW = ("The following words and phrases wherever mentioned in this Law shall "
@@ -48,6 +48,50 @@ def test_pages_are_not_files():
               "https://rulebook.sama.gov.sa/en/node/11105",
               "https://laws.boe.gov.sa/BoeLaws/Laws/LawDetails/abc/1", ""]:
         assert not is_file_url(u), u
+
+
+# ------------------------------------------------------------------- images
+# KDA (2026-12-17): a .jpg document_url used to fail is_file_url, so the page
+# fallback downloaded it and decoded the JPEG bytes as HTML -- tens of thousands
+# of junk characters, past the gate, marked for analysis.
+
+KDA_JPG = "https://www.kda.gos.pk/Docs/Notifications/179919_naveed-izhar.jpg"
+
+
+def _boom(u):
+    raise AssertionError("must not be fetched: %s" % u)
+
+
+def test_images_are_files_not_pages():
+    for u in [KDA_JPG, "https://x.gov/a.JPEG", "https://x.gov/b.png?v=1",
+              "https://x.gov/c.tif"]:
+        assert is_file_url(u), u
+        assert is_image_url(u), u
+    for u in ["https://x.gov/a.pdf", "https://x.gov/b.docx",
+              "https://www.sbp.org.pk/circulars/x-of-2026", ""]:
+        assert not is_image_url(u), u
+
+
+def test_an_image_row_skips_without_any_fetch():
+    """No page fetch (the junk path) and no file fetch (the OCR path)."""
+    d = decide(document_url=KDA_JPG, fetch_file_text=_boom, fetch_page_text=_boom)
+    assert d.skip and "image" in d.reason and "not OCR'd" in d.reason
+    assert d.attempted_files == 0
+
+
+def test_an_image_attachment_is_ignored_beside_a_real_file():
+    seen = []
+    d = decide(document_url="", attachment_urls=[KDA_JPG, "https://x.gov/law.pdf"],
+               fetch_file_text=lambda u: seen.append(u) or LAW,
+               fetch_page_text=_boom)
+    assert seen == ["https://x.gov/law.pdf"]
+    assert not d.skip and d.sources == ["file"] and d.attempted_files == 1
+
+
+def test_an_image_row_with_page_text_still_uses_the_text():
+    d = decide(content_text=LAW, document_url=KDA_JPG,
+               fetch_file_text=_boom, fetch_page_text=_boom)
+    assert not d.skip and d.sources == ["html"]
 
 
 # ------------------------------------------------------------------ the gate

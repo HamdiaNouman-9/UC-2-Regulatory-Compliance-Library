@@ -1411,6 +1411,8 @@ _MONITOR_JOBS = {
     "monitor_cbi",
     # CBK Kenya, 2026-10-30 (feature/kenya-regulators).
     "monitor_cbk_ke",
+    # KDA Pakistan, 2026-12-17 (feature/pakistan-regulators-fakih).
+    "monitor_kda",
     # United States (feature/usa-regulators).
     "monitor_cfpb",
     "monitor_dfa",
@@ -1711,6 +1713,7 @@ REGULATOR_REGISTRY: Dict[str, Dict[str, Any]] = {
     "CBI":  {"job": "monitor_cbi",  "display": "Central Bank of Iran (CBI)", "status": "active"},
     # Key CBK_KE, not CBK: the Central Bank of Kuwait (CBK) is onboarded as cbk_kw.
     "CBK_KE": {"job": "monitor_cbk_ke", "display": "Central Bank of Kenya (CBK)", "status": "active"},
+    "KDA":  {"job": "monitor_kda",  "display": "Karachi Development Authority (KDA)", "status": "active"},
     "CFPB": {"job": "monitor_cfpb", "display": "Consumer Financial Protection Bureau (CFPB)", "status": "active"},
     "DFA": {"job": "monitor_dfa", "display": "Dodd-Frank Wall Street Reform and Consumer Protection Act", "status": "active"},
     "DFPI": {"job": "monitor_dfpi", "display": "Department of Financial Protection and Innovation (DFPI)", "status": "active"},

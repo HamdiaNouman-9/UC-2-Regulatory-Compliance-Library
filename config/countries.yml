@@ -171,3 +171,10 @@ countries:
     - "National Credit Union Administration (NCUA)"
     - "Consumer Financial Protection Bureau (CFPB)"
     - "Federal Reserve Regulatory Services (FRRS)"
+
+  # Onboarded 2026-12-17 with config/sources/kda.yml (branch
+  # feature/pakistan-regulators). Listed in the same change as the source
+  # config, for the reason the Bahrain block above records. The first entry for
+  # Pakistan: SBP and SECP predate this file and are not listed here.
+  "Pakistan":
+    - "Karachi Development Authority (KDA)"

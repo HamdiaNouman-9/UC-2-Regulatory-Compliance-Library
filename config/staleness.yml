@@ -30,3 +30,9 @@ quiet_runs:
   default: 4
   # regulators:
   #   "Central Bank of Bahrain": 2
+  regulators:
+    # KDA publishes in bursts: in-scope rows 2016-2025, median gap 9 weeks,
+    # gaps of 31, 43, 50, 51 and 100 weeks (measured 2026-12-17). At the default
+    # 4 it would raise a critical alert most months for nothing; a year of
+    # silence is worth a look.
+    "Karachi Development Authority (KDA)": 52

@@ -1676,6 +1676,9 @@ class Orchestrator:
     #: self._OFFICE_EXTS instead of extracting, which broke every caller of
     #: _download_and_extract_file (including the API's own analysis runner).
     _OFFICE_EXTS = (".docx", ".xlsx", ".xls")
+    #: Image files: no text extracted and no OCR (2026-12-17). Same list as
+    #: dynamic_crawler/formfill/textinput.py's _IMAGE_EXT.
+    _IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp")
 
     def _download_and_extract_file(
         self,
@@ -1692,6 +1695,12 @@ class Orchestrator:
         never had one."""
         ext = url.lower().rsplit("?", 1)[0].rsplit("#", 1)[0]
         ext = "." + ext.rsplit(".", 1)[-1] if "." in ext.rsplit("/", 1)[-1] else ""
+        if ext in self._IMAGE_EXTS:
+            # Never downloaded: the PDF path below would OCR it, and images are
+            # not OCR'd (2026-12-17). decide() already keeps images away from
+            # here; this covers every other caller (the API's analysis runner).
+            logger.info(f"    image ({ext}), no text extracted: {url[:80]}")
+            return None
         if ext == ".pdf" or ext not in self._OFFICE_EXTS:
             return self._download_and_extract_pdf(url, regulation_id)
 

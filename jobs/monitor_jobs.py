@@ -310,6 +310,11 @@ CRAWL_AS_SIGNAL = {
     # CBK Kenya joined 2026-10-30 -- two listings plus one HEAD per file, plain
     # requests. See the change_signals.yml entries.
     "Central Bank of Kenya (CBK)": ("cbk_ke", False),
+    # KDA (Pakistan) joined 2026-12-17 -- one GET, one filter POST and one HEAD
+    # per file for each of three listings, ~37 plain requests. The listing page
+    # carries no change stamp; the files do, and they are in each row's hash.
+    # See the change_signals.yml entries.
+    "Karachi Development Authority (KDA)": ("kda", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1288,6 +1293,19 @@ def _monitor_cbk_ke_impl() -> dict:
     rep = _crawl_into_db("cbk_ke", False)
     logger.info("Central Bank of Kenya (CBK): %s", rep)
     return {"Central Bank of Kenya (CBK)": rep}
+
+
+def monitor_kda() -> dict:
+    """WEEKLY, AND OFF. Karachi Development Authority: Notifications (KDA),
+    Orders and Circulars; the crawl is the signal. Leave the slot disabled
+    until output/workbooks/kda.xlsx is promoted."""
+    return _run_exclusive("monitor_kda", _monitor_kda_impl)
+
+
+def _monitor_kda_impl() -> dict:
+    rep = _crawl_into_db("kda", False)
+    logger.info("Karachi Development Authority (KDA): %s", rep)
+    return {"Karachi Development Authority (KDA)": rep}
 
 
 def monitor_edb() -> dict:

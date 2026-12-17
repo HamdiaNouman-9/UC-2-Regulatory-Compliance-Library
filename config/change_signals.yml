@@ -2445,5 +2445,36 @@ sources:
     signal: crawl
     confirm: false
 
+# KDA (PAKISTAN), added 2026-12-17. `crawl`: per listing one GET, one filter
+# POST (ASP.NET postback) and one HEAD per file -- ~37 requests for all three,
+# ~40 s. Measured against the cheaper signals:
+#   publisher stamp   none: the listing page sends no Last-Modified or ETag,
+#                     so no conditional GET / 304
+#   JSON listing      none: server-rendered GridView
+#   stored-inventory  the files do send Last-Modified/ETag, but a sweep of
+#                     stored files cannot see a NEW row -- the main event here
+# Each row's hash includes its file's Last-Modified and Content-Length, so a
+# file replaced behind an unchanged link reads as modified.
+# MEASURED: exports 2026-12-17 10:25 and 10:56 -- same 31 rows, 0 hashes moved;
+# stability harness run 2: 31 unchanged, 0 new versions.
+# Slot disabled; source_system and identity must match config/sources/kda.yml.
+  - regulator: "Karachi Development Authority (KDA)"
+    source_system: "Notifications (KDA)"
+    signal: crawl
+    confirm: false
+    identity: [extra_meta.kda_file_id]
+
+  - regulator: "Karachi Development Authority (KDA)"
+    source_system: "Orders"
+    signal: crawl
+    confirm: false
+    identity: [extra_meta.kda_file_id]
+
+  - regulator: "Karachi Development Authority (KDA)"
+    source_system: "Circulars"
+    signal: crawl
+    confirm: false
+    identity: [extra_meta.kda_file_id]
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

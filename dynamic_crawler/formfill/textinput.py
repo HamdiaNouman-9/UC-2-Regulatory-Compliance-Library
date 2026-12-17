@@ -49,6 +49,14 @@ SHINGLE_SIZE = 5
 _FILE_EXT = re.compile(r"\.(pdf|docx?|xlsx?|pptx?|rtf|txt)(\?|#|$)", re.I)
 _DOWNLOAD_HINT = re.compile(r"wpdmdl=|/download/|/document/|attachment", re.I)
 
+# An image is a FILE, never a web page, and it has no text to extract: images
+# are not OCR'd (2026-12-17). Before this rule a .jpg document_url failed
+# is_file_url, so the live-page fallback downloaded it and decoded the JPEG
+# bytes as HTML -- KDA's scanned orders came out as 37,000-750,000 characters
+# of junk, past the 200-char gate, marked for analysis. Now an image counts as
+# a file (no page fetch) and is never handed to fetch_file_text (no OCR).
+_IMAGE_EXT = re.compile(r"\.(jpe?g|png|gif|bmp|tiff?|webp)(\?|#|$)", re.I)
+
 # The separator the model sees when both sources are sent. Explicit, because the
 # model must know it is reading one regulation twice (or once plus N attachments),
 # not several unrelated regulations. {total} is 1 (the page) + however many
@@ -62,7 +70,14 @@ BOTH_HEADER_FILE = "=== SOURCE {n} OF {total} — text of an attached document (
 def is_file_url(url: str) -> bool:
     """Does this URL point at a document rather than a web page?"""
     u = (url or "").strip()
-    return bool(u) and bool(_FILE_EXT.search(u) or _DOWNLOAD_HINT.search(u))
+    return bool(u) and bool(_FILE_EXT.search(u) or _DOWNLOAD_HINT.search(u)
+                            or _IMAGE_EXT.search(u))
+
+
+def is_image_url(url: str) -> bool:
+    """An image file: a document with no text we extract (no OCR)."""
+    u = (url or "").strip()
+    return bool(u) and bool(_IMAGE_EXT.search(u))
 
 
 def _words(text: str) -> List[str]:
@@ -229,9 +244,15 @@ def _decide(
     if doc_is_file and document_url not in urls:
         urls.insert(0, document_url)
     page_url = "" if doc_is_file else (document_url or "").strip()
+    images = [u for u in urls if is_image_url(u)]
+    urls = [u for u in urls if not is_image_url(u)]
 
     # ---- THE GATE ----------------------------------------------------------
     if len(html_text) < min_text_len and not urls and not page_url:
+        if images:
+            return Decision(True, f"no html text; {len(images)} image file(s), "
+                            f"no text extracted (images are not OCR'd)",
+                            attempted_files=0, succeeded_files=0)
         return Decision(True, "no html text, no file, no page to fetch",
                         attempted_files=0, succeeded_files=0)
 
@@ -336,4 +357,5 @@ def decide_for_document(doc, *, fetch_file_text=None, fetch_page_text=None,
 
 
 __all__ = ["Decision", "decide", "decide_for_document", "prepare_page", "is_file_url",
+           "is_image_url",
            "containment", "same_content", "shingles"]

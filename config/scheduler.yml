@@ -355,6 +355,18 @@ jobs:
       hour: 20
       minute: 0
 
+  # KDA (PAKISTAN) — ~37 plain requests, ~40 s; no desktop session needed.
+  # 20:15 is free between monitor_cbk_ke (20:00, ~4 min) and the next used
+  # slot, monitor_saudi_exchange (daily 20:30, itself disabled).
+  # DISABLED until output/workbooks/kda.xlsx is promoted.
+  monitor_kda:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sun'
+      hour: 20
+      minute: 15
+
   # EDB (BAHRAIN) — 72 requests: 8 category pages plus 64 law pages. Every
   # cheaper signal was measured and ruled out; see the change_signals.yml entry.
   #

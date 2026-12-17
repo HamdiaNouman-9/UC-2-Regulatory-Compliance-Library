@@ -1,0 +1,75 @@
+# Karachi Development Authority (KDA) -- Pakistan (Sindh)
+#
+# Scope (user, 2026-12-17), to the letter: Notifications, Orders, Circulars.
+# All three are radio filters on ONE page, https://www.kda.gos.pk/notifications/
+# (an ASP.NET GridView; a filter is a postback). The site's own labels:
+#
+#   KDA > Notifications
+#     |- Notifications (KDA)/      5 rows   2016-2019   3 .jpg, 2 .docx
+#     |- Orders/                  24 rows   2016-2025  22 .jpg/.jpeg/.png, 1 .docx
+#     |- Circulars/                2 rows   2019-2022   2 .jpg
+#                                                       (measured 2026-12-17)
+#
+# NOT crawled, and why: Notifications (Gov. of Sindh), 33 rows, is a fourth
+# filter on the same page but not one the business named; Ordinance and
+# Notifications (Gov. of Pakistan) are empty; "KDA Rules" (/contents/?id=172,
+# 15 PDFs) is a different page, outside the requested scope.
+#
+# Content: nearly every row is a personnel order (postings, transfers,
+# additional charge). That is what the site files under these labels.
+#
+# Text: none on any of the 31 rows -- complete rows with an empty text cell,
+# the MLCU precedent (user, 2026-12-17). 28 are image files: not OCR'd, and
+# the shared text step skips them (dynamic_crawler/formfill/textinput.py,
+# is_image_url). The 3 .docx go through the pipeline's office extractor like
+# any regulator's, but each is a scan pasted into Word (0 text characters,
+# 1-2 embedded pictures; checked 2026-12-17), so they yield nothing either.
+# The Description column is the title, verbatim -- the site has no other name
+# for an item. Up to 561 characters.
+#
+# Access (2026-12-17): plain GET/POST, no challenge, no robots.txt (404).
+# Pages send no Last-Modified/ETag; files send Last-Modified, ETag and
+# Content-Length. Default pace.
+
+regulator: "Karachi Development Authority (KDA)"
+owner: Fakih
+
+sources:
+
+  # IDENTITY -- the number every file name starts with (188279_whatsapp-
+  # image-2025-11-17-at-3.36.56-pm.jpeg), 64 of 64 unique across the page.
+  # The default (document_url, doc_path, title) would put the 561-character
+  # Description in identity, so a typo fix on the site reads as one new row
+  # plus one disappeared. Two Notifications (KDA) rows share a Description
+  # ("NO.PS/DG/KDA/2016/08 On restoration ...") with different files and dates;
+  # the file id keeps them apart.
+  # Known trade: a replaced file gets a new upload number, so a re-upload reads
+  # as new + disappeared rather than modified. A replaced file BEHIND THE SAME
+  # name moves Last-Modified/Content-Length and reads as modified.
+
+  - name: "Notifications (KDA)"
+    mode: custom
+    crawler_class: "crawler.kda_crawler.KDACrawler"
+    identity: [extra_meta.kda_file_id]
+    init_kwargs:
+      listing: "notifications"
+      regulator: "Karachi Development Authority (KDA)"
+      source_system: "Notifications (KDA)"
+
+  - name: "Orders"
+    mode: custom
+    crawler_class: "crawler.kda_crawler.KDACrawler"
+    identity: [extra_meta.kda_file_id]
+    init_kwargs:
+      listing: "orders"
+      regulator: "Karachi Development Authority (KDA)"
+      source_system: "Orders"
+
+  - name: "Circulars"
+    mode: custom
+    crawler_class: "crawler.kda_crawler.KDACrawler"
+    identity: [extra_meta.kda_file_id]
+    init_kwargs:
+      listing: "circulars"
+      regulator: "Karachi Development Authority (KDA)"
+      source_system: "Circulars"
