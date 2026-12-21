@@ -1,3 +1,4 @@
+import math
 import os
 import logging
 import re
@@ -25,6 +26,10 @@ OCR_LANGS = os.getenv("OCR_LANGS", "ara+eng")
 
 # Rendering resolution for OCR. 300 is the usual floor for small Arabic type.
 OCR_DPI = int(os.getenv("OCR_DPI", "300"))
+
+# Pixel ceiling for one rendered page: a map-sized scan at OCR_DPI made a
+# 217 MP image and a 4 GB tesseract peak. Larger pages render at lower DPI.
+OCR_MAX_PIXELS = int(os.getenv("OCR_MAX_PIXELS", "40000000"))
 
 
 class OCRProcessor:
@@ -354,8 +359,13 @@ class OCRProcessor:
         try:
             with fitz.open(pdf_path) as doc:
                 page = doc[page_num - 1]
-                # 72 dpi is fitz's default user space, so scale to reach OCR_DPI.
-                pix = page.get_pixmap(matrix=fitz.Matrix(OCR_DPI / 72, OCR_DPI / 72))
+                # 72 dpi is fitz's default user space, so scale to reach OCR_DPI,
+                # or less where that would pass OCR_MAX_PIXELS.
+                scale = OCR_DPI / 72
+                area = page.rect.width * page.rect.height * scale * scale
+                if area > OCR_MAX_PIXELS:
+                    scale *= math.sqrt(OCR_MAX_PIXELS / area)
+                pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale))
                 img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
             return pytesseract.image_to_string(img, lang=langs, timeout=180).strip()
         except RuntimeError as e:
