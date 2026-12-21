@@ -1628,7 +1628,7 @@ class Orchestrator:
             if ht.get("removed_chars"):
                 if not hasattr(self, "_files_hidden") or self._files_hidden is None:
                     self._files_hidden = []
-                self._files_hidden.append({"file": url.rsplit("/", 1)[-1][:80], **ht})
+                self._files_hidden.append({"file": pdf_url.rsplit("/", 1)[-1][:80], **ht})
 
             if metadata.get("low_quality"):
                 # Non-empty, so `if text_content:` alone would call this a
