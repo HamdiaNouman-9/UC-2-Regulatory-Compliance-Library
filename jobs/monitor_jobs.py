@@ -324,6 +324,9 @@ CRAWL_AS_SIGNAL = {
     # and one GET per kept file. The files carry no change stamp; each row's
     # hash has the file's sha256. See change_signals.yml.
     "Lahore Development Authority (LDA)": ("lda", False),
+    # KMC (Pakistan) joined 2026-12-22 -- one GET per page, one HEAD per file;
+    # a download only for files not in the text cache. See change_signals.yml.
+    "Karachi Metropolitan Corporation (KMC)": ("kmc", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1341,6 +1344,19 @@ def _monitor_lda_impl() -> dict:
     rep = _crawl_into_db("lda", False)
     logger.info("Lahore Development Authority (LDA): %s", rep)
     return {"Lahore Development Authority (LDA)": rep}
+
+
+def monitor_kmc() -> dict:
+    """WEEKLY, AND OFF. Karachi Metropolitan Corporation: Laws, Acts & Ordinance
+    and Office Orders / Circulars; the crawl is the signal. Leave the slot
+    disabled until output/workbooks/kmc.xlsx is promoted."""
+    return _run_exclusive("monitor_kmc", _monitor_kmc_impl)
+
+
+def _monitor_kmc_impl() -> dict:
+    rep = _crawl_into_db("kmc", False)
+    logger.info("Karachi Metropolitan Corporation (KMC): %s", rep)
+    return {"Karachi Metropolitan Corporation (KMC)": rep}
 
 
 def monitor_edb() -> dict:

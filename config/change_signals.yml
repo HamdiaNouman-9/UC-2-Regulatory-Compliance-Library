@@ -2524,5 +2524,26 @@ sources:
     signal: crawl
     confirm: false
 
+# KMC (PAKISTAN), added 2026-12-22. `crawl`: one GET per page and one HEAD per
+# file -- 10 requests for both pages, a few seconds. The Act's PDF is
+# downloaded only when its row fingerprint is not in output/.cache/kmc_text;
+# the JPEG orders are never downloaded. Measured against the cheaper signals:
+#   publisher stamp   the pages send no Last-Modified or ETag; the files do,
+#                     but 182 of the 190 rows have no file
+#   JSON listing      none: both tables are in the page HTML
+#   stored-inventory  a sweep of stored files cannot see a new row
+# Each row's hash is url|title|date|Content-Length, or title|date without a file.
+# Slot disabled; source_system and identity must match config/sources/kmc.yml.
+  - regulator: "Karachi Metropolitan Corporation (KMC)"
+    source_system: "Laws, Acts & Ordinance"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Karachi Metropolitan Corporation (KMC)"
+    source_system: "Office Orders / Circulars"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title, published_date]
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

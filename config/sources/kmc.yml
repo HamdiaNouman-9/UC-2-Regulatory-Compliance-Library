@@ -1,0 +1,69 @@
+# Karachi Metropolitan Corporation (KMC) -- Pakistan (Sindh, Karachi)
+#
+# Scope: Law, Acts, Ordinance, Orders, Circulars. The five names are two
+# pages, both server-rendered WordPress, no API:
+#
+#   KMC
+#     |- Laws, Acts & Ordinance/      1 PDF     /laws-acts-ordinance/
+#     |- Office Orders / Circulars/ 189 rows    /notifications/
+#          7 with a file (JPEG scans), 182 listed without one
+#                                                       (measured 2026-12-22)
+#
+# NOT crawled: /downloads/ ("under construction", no documents), /tenders/ and
+# every other menu page -- outside the named scope.
+#
+# Laws: one row, labelled "Sindh Local Government Ordinance" (2013). The PDF
+# is the Sindh Local Government Act, 2013 (Sindh Act No. XLII of 2013) as
+# enacted. The title keeps the site label; reference_no carries the Act number
+# from the PDF text.
+#
+# Orders: one table under the heading "Office Orders / Circulars" -- HR orders,
+# circulars, one public notice -- 2019-2026, mostly 2021. 182 rows have no
+# download; they are kept as rows without a file (extra_meta.text_status says
+# so), so the table is complete. The site cuts 133 descriptions with "....";
+# the title is the description as shown, the trailing dots dropped. Five
+# descriptions are listed on two dates each, all without a file; those ten rows
+# take the date in the title ("Circular (2023-02-15)"), because the workbook
+# check compares (document_url, doc_path, title) only.
+#
+# Text: the Act has a text layer (116 pages); its text goes in
+# extra_meta.content_text, cached by row fingerprint under output/.cache/kmc_text
+# (a PDF with no readable text would be OCR'd in English, then Urdu+English).
+# The 7 orders' files are JPEG scans: not downloaded and not OCR'd, as KDA
+# treats its images (the MLCU precedent); extra_meta.text_status says so.
+#
+# Access (2026-12-22): robots.txt disallows only /kmc-admin/; no challenge.
+# Default pace. Both pages: 10 requests with the Act's text cached, 11 without.
+#
+# Hash: url|title|date|Content-Length for a row with a file, title|date for a
+# row without one.
+
+regulator: "Karachi Metropolitan Corporation (KMC)"
+owner: Fakih
+
+sources:
+
+  # IDENTITY -- the default (document_url, doc_path, title), no override: one row.
+  - name: "Laws, Acts & Ordinance"
+    mode: custom
+    crawler_class: "crawler.kmc_crawler.KMCCrawler"
+    init_kwargs:
+      listing: "laws"
+      regulator: "Karachi Metropolitan Corporation (KMC)"
+      source_system: "Laws, Acts & Ordinance"
+
+  # IDENTITY -- (doc_path, title, published_date). document_url is left out so
+  # a file attached later to a listed row reads as modified, not as a new row
+  # beside a stale one. No (date, description) pair repeats. A description
+  # edited on the site reads as a new row, and so does the other row of a
+  # repeated pair when one of the two leaves the site (its title loses the
+  # date); the old row is not marked disappeared and stays until someone
+  # retires it.
+  - name: "Office Orders / Circulars"
+    mode: custom
+    crawler_class: "crawler.kmc_crawler.KMCCrawler"
+    identity: [doc_path, title, published_date]
+    init_kwargs:
+      listing: "orders"
+      regulator: "Karachi Metropolitan Corporation (KMC)"
+      source_system: "Office Orders / Circulars"

@@ -382,6 +382,19 @@ jobs:
       hour: 16
       minute: 0
 
+  # KMC (PAKISTAN) — 10 plain requests for both pages (a GET each, a HEAD per
+  # file); the Act's PDF is downloaded only when its text is not cached.
+  # Needs tesseract with the eng and urd traineddata; no desktop session.
+  # Saturday 14:00: between monitor_hhs (12:00) and monitor_lda (15:00).
+  # DISABLED until output/workbooks/kmc.xlsx is promoted.
+  monitor_kmc:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 14
+      minute: 0
+
   # LDA (PAKISTAN) — 26 plain requests: four to find the Documents list, one
   # per kept file (~56 MB); text is cached by file sha256, so only a changed
   # file is OCR'd. Needs tesseract with the eng and urd traineddata; no desktop

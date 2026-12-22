@@ -182,3 +182,5 @@ countries:
     - "Capital Development Authority Islamabad (CDA)"
     # Onboarded 2026-12-22 with config/sources/lda.yml.
     - "Lahore Development Authority (LDA)"
+    # Onboarded 2026-12-22 with config/sources/kmc.yml.
+    - "Karachi Metropolitan Corporation (KMC)"
