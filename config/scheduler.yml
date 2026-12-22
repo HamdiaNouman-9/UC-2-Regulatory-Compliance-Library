@@ -367,6 +367,21 @@ jobs:
       hour: 20
       minute: 15
 
+  # CDA (PAKISTAN) — ~470 plain requests (pages, cut-title notice pages, file
+  # HEADs), ~13 min, plus a download and OCR of each new or changed file; text
+  # is cached by fingerprint, so only the first run on a machine downloads all
+  # of them (~1 h 20 min, measured 2026-12-22). Needs tesseract with the eng
+  # and urd traineddata; no desktop session. Saturday 16:00: Sunday's run is
+  # full, and this is clear of monitor_hhs (12:00) and monitor_cfpb (18:00).
+  # DISABLED until output/workbooks/cda.xlsx is promoted.
+  monitor_cda:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 16
+      minute: 0
+
   # EDB (BAHRAIN) — 72 requests: 8 category pages plus 64 law pages. Every
   # cheaper signal was measured and ruled out; see the change_signals.yml entry.
   #

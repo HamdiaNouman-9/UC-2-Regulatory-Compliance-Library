@@ -315,6 +315,11 @@ CRAWL_AS_SIGNAL = {
     # carries no change stamp; the files do, and they are in each row's hash.
     # See the change_signals.yml entries.
     "Karachi Development Authority (KDA)": ("kda", False),
+    # CDA (Pakistan) joined 2026-12-20 -- one GET per page and one HEAD per file
+    # for each of three pages, plus the Details pages of cut notice titles, and
+    # a download only for files not in the text cache. Pages carry no change
+    # stamp; file sizes are in each row's hash. See change_signals.yml.
+    "Capital Development Authority Islamabad (CDA)": ("cda", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1306,6 +1311,19 @@ def _monitor_kda_impl() -> dict:
     rep = _crawl_into_db("kda", False)
     logger.info("Karachi Development Authority (KDA): %s", rep)
     return {"Karachi Development Authority (KDA)": rep}
+
+
+def monitor_cda() -> dict:
+    """WEEKLY, AND OFF. Capital Development Authority Islamabad: By-Laws &
+    Regulations, CDA Ordinance 1960 and Public Notices; the crawl is the
+    signal. Leave the slot disabled until output/workbooks/cda.xlsx is promoted."""
+    return _run_exclusive("monitor_cda", _monitor_cda_impl)
+
+
+def _monitor_cda_impl() -> dict:
+    rep = _crawl_into_db("cda", False)
+    logger.info("Capital Development Authority Islamabad (CDA): %s", rep)
+    return {"Capital Development Authority Islamabad (CDA)": rep}
 
 
 def monitor_edb() -> dict:

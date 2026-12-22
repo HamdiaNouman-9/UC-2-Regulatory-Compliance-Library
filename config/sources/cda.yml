@@ -1,0 +1,81 @@
+# Capital Development Authority Islamabad (CDA) -- Pakistan (Islamabad Capital Territory)
+#
+# Scope: By-Laws, Ordinance, Notification. The site has no "Notification"
+# page; Public Notices is the closest match, both tabs, Archive included. The
+# site's own labels, one page each, all server-rendered (Laravel), no API:
+#
+#   CDA
+#     |- By-Laws & Regulations/   21 PDFs   /public/lawsAndRegulations
+#     |- CDA Ordinance 1960/       1 PDF    /public/cdaOrdinance
+#     |- Public Notices/         341 rows   /public/publicNotices
+#          Active Notices 338, Archive Notices 4, one listed twice (kept once)
+#                                                       (measured 2026-12-20)
+#
+# NOT crawled: "Related Information" on the Ordinance page (CDA Contractors
+# List, a By-Laws link) and every other menu page (Tenders, Auction Notices,
+# Procedures, ...) -- outside the named scope.
+#
+# Content: Public Notices is mostly enforcement under the CDA Ordinance and the
+# ICT Zoning Regulations -- 56 show-cause notices, 48 sealings of illegal
+# schemes -- plus land, balloting and general notices, 2025-2026 mostly.
+#
+# Text: 11 of the 22 By-Laws/Ordinance PDFs are image scans with no text layer
+# (~400 pages). The crawler downloads every file and puts its text in
+# extra_meta.content_text through processor/Text_Extractor.py, OCR included,
+# so the workbook carries searchable text. A file with no readable text is
+# OCR'd in English, then Urdu+English (needs the urd traineddata); English
+# first because Urdu misreads English figures. Text is cached by row
+# fingerprint under output/.cache/cda_text (as CBI does), so only new or
+# changed files are downloaded again. The 4 Archive notices link to a
+# bare /public/storage, not a file: rows without a file, extra_meta.text_status
+# says so.
+#
+# Titles: By-Laws card labels are cut by the site at ~55 characters (16 of 21)
+# and kept as shown. Public Notices labels cut in the
+# listing (111) take the uncut title from the notice's Details page.
+#
+# Access (2026-12-20): robots.txt allows all; Apache/Laravel, X-RateLimit-Limit
+# 120/min; no challenge. Default pace. Measured 2026-12-22 (export 7): with
+# every file downloaded and read, By-Laws 27 min, Ordinance 4 s, Public Notices
+# 54 min, 832 requests; with the text cached, ~470 requests and ~13 min.
+#
+# Hash: url|title|Content-Length. Last-Modified is rejected: every file says
+# 25 Aug 2025 07:29 GMT, a bulk deploy, so a redeploy would read as 22+
+# modified rows.
+
+regulator: "Capital Development Authority Islamabad (CDA)"
+owner: Fakih
+
+sources:
+
+  # IDENTITY -- the default (document_url, doc_path, title), no override.
+  # No stable id exists: By-Laws and storage/ file names are upload tokens, and
+  # document_url alone would merge two notices -- "Vetting of Public Notice for
+  # Restoration of LOP of IRIS Mall ..." links to the Ramzan Night Cricket
+  # League PDF (a site error, 2026-12-20). The title keeps them apart.
+  # Known trade: a re-uploaded file gets a new token, so a replacement reads as
+  # new + disappeared; a title edit on the site does the same.
+
+  - name: "By-Laws & Regulations"
+    mode: custom
+    crawler_class: "crawler.cda_crawler.CDACrawler"
+    init_kwargs:
+      listing: "bylaws"
+      regulator: "Capital Development Authority Islamabad (CDA)"
+      source_system: "By-Laws & Regulations"
+
+  - name: "CDA Ordinance 1960"
+    mode: custom
+    crawler_class: "crawler.cda_crawler.CDACrawler"
+    init_kwargs:
+      listing: "ordinance"
+      regulator: "Capital Development Authority Islamabad (CDA)"
+      source_system: "CDA Ordinance 1960"
+
+  - name: "Public Notices"
+    mode: custom
+    crawler_class: "crawler.cda_crawler.CDACrawler"
+    init_kwargs:
+      listing: "notices"
+      regulator: "Capital Development Authority Islamabad (CDA)"
+      source_system: "Public Notices"

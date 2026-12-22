@@ -178,3 +178,5 @@ countries:
   # Pakistan: SBP and SECP predate this file and are not listed here.
   "Pakistan":
     - "Karachi Development Authority (KDA)"
+    # Onboarded 2026-12-20 with config/sources/cda.yml.
+    - "Capital Development Authority Islamabad (CDA)"

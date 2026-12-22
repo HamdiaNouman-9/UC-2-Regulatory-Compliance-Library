@@ -350,7 +350,7 @@ def reload_jobs(scheduler) -> int:
 # import here cannot stop the existing SBP/SECP jobs from being scheduled.
 from jobs.monitor_jobs import (monitor_bahrain_bourse, monitor_cbb,  # noqa: E402
                                monitor_cbe, monitor_cbi, monitor_cbj,
-                               monitor_cbk_ke, monitor_kda,
+                               monitor_cbk_ke, monitor_kda, monitor_cda,
                                monitor_cfpb, monitor_dfa, monitor_dfpi, monitor_fdic,
                                monitor_fema, monitor_ffiec, monitor_fincen, monitor_frrs,
                                monitor_hhs, monitor_ncua, monitor_occ,
@@ -407,6 +407,8 @@ DIRECT_JOB_MAPPING = {
     "monitor_cbk_ke": monitor_cbk_ke,
     # Pakistan (KDA), onboarded 2026-12-17. Ships DISABLED in config/scheduler.yml.
     "monitor_kda": monitor_kda,
+    # Pakistan (CDA), onboarded 2026-12-20. Ships DISABLED in config/scheduler.yml.
+    "monitor_cda": monitor_cda,
     # United States, onboarded 2026-09/10 (feature/usa-regulators). All
     # ship DISABLED in config/scheduler.yml until their workbooks are promoted.
     "monitor_cfpb": monitor_cfpb,
@@ -490,6 +492,7 @@ API_JOB_MAPPING = {
     "monitor_cbj": lambda: trigger_monitor_via_api("monitor_cbj"),
     "monitor_cbk_ke": lambda: trigger_monitor_via_api("monitor_cbk_ke"),
     "monitor_kda": lambda: trigger_monitor_via_api("monitor_kda"),
+    "monitor_cda": lambda: trigger_monitor_via_api("monitor_cda"),
     "monitor_cfpb": lambda: trigger_monitor_via_api("monitor_cfpb"),
     "monitor_dfa": lambda: trigger_monitor_via_api("monitor_dfa"),
     "monitor_dfpi": lambda: trigger_monitor_via_api("monitor_dfpi"),
