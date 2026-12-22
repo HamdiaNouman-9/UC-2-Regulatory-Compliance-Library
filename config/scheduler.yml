@@ -382,6 +382,19 @@ jobs:
       hour: 16
       minute: 0
 
+  # LDA (PAKISTAN) — 26 plain requests: four to find the Documents list, one
+  # per kept file (~56 MB); text is cached by file sha256, so only a changed
+  # file is OCR'd. Needs tesseract with the eng and urd traineddata; no desktop
+  # session. Saturday 15:00: between monitor_hhs (12:00) and monitor_cda (16:00).
+  # DISABLED until output/workbooks/lda.xlsx is promoted.
+  monitor_lda:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 15
+      minute: 0
+
   # EDB (BAHRAIN) — 72 requests: 8 category pages plus 64 law pages. Every
   # cheaper signal was measured and ruled out; see the change_signals.yml entry.
   #

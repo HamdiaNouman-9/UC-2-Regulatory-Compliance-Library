@@ -2506,5 +2506,23 @@ sources:
     signal: crawl
     confirm: false
 
+# LDA (PAKISTAN), added 2026-12-22. `crawl`: four GETs find the Documents list
+# (the Downloads page, its entry script, the main bundle and the Downloads
+# chunk) and one GET per kept file -- 26 requests, ~56 MB, about a minute.
+# Text is read only for a file whose sha256 is not in output/.cache/lda_text.
+# Measured against the cheaper signals:
+#   publisher stamp   none: the files send no Last-Modified or ETag
+#   JSON listing      the page's Inertia data carries only admin-added files;
+#                     the list itself is a constant in a JavaScript chunk
+#   stored-inventory  no Content-Length or Last-Modified on a HEAD, so a sweep
+#                     has nothing to compare
+# Each row's hash is url|title|sha256 of the file.
+# Slot disabled; source_system must match config/sources/lda.yml. Identity is
+# the default (no override), as in the source config.
+  - regulator: "Lahore Development Authority (LDA)"
+    source_system: "Documents"
+    signal: crawl
+    confirm: false
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

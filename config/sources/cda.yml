@@ -54,7 +54,8 @@ sources:
   # Restoration of LOP of IRIS Mall ..." links to the Ramzan Night Cricket
   # League PDF (a site error, 2026-12-20). The title keeps them apart.
   # Known trade: a re-uploaded file gets a new token, so a replacement reads as
-  # new + disappeared; a title edit on the site does the same.
+  # a new row; a title edit on the site does the same. The old row is not
+  # marked disappeared and stays in the workbook until someone retires it.
 
   - name: "By-Laws & Regulations"
     mode: custom

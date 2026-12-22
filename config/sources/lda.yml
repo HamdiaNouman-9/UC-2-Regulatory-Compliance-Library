@@ -1,0 +1,61 @@
+# Lahore Development Authority (LDA) -- Pakistan (Punjab, Lahore)
+#
+# Scope: Amendments, Rules, Regulations, Gazette, Auction, Proforma. None of
+# the six is a page on lda.gop.pk; all six are kinds of document in the
+# "Documents" table on /downloads. The crawl is that table, keeping the rows
+# whose site title names one of the six:
+#
+#   LDA
+#     |- Documents/   22 of 31 PDFs   /downloads   (measured 2026-12-22)
+#          Amendments 5, Rules 7, Regulations 4, Gazette 1, Auction 1,
+#          Proforma 4 (titles can name two types; each row counts once)
+#
+# NOT crawled: the other nine Documents rows (two Acts, RFP/RFQs, an
+# advertisement, a questionnaire, a roads vision, a declaration) -- outside the
+# six types. The One Window Application Forms table on the same page (34
+# forms) -- application paperwork, and "Performa" is the four "Proforma for ..."
+# documents. /resource-center/laws-rules-policies-procedures carries no
+# documents. /auction redirects to a "coming soon" page.
+#
+# Source: Laravel + Inertia (React) behind Cloudflare. The Documents list is a
+# constant in the Downloads page's JavaScript chunk (renamed on every deploy),
+# reached through the page's own script chain; titles are built exactly as the
+# page builds them (number prefix, underscores and .pdf dropped, five title
+# overrides, three typo fixes, all-caps names title-cased). Admin-added
+# documents (page data managedDocuments, empty today) are kept by the same rule.
+#
+# Text: 9 of the 22 are image scans (~60 pages). The crawler puts each file's
+# text in extra_meta.content_text through processor/Text_Extractor.py, OCR
+# included, so the workbook carries searchable text. A file with no readable
+# text is OCR'd in English, then Urdu+English (needs the urd traineddata);
+# English first because Urdu misreads English figures. Text is cached by file
+# sha256 under output/.cache/lda_text, so only a changed file is read again.
+# Two files are broken on the site and stored without text: the Auction PDF is
+# cut off at exactly 5 MiB (text_origin truncated-pdf), and "LDA Advisors
+# Appointment Regulation 2013" is a saved Wayback Machine page under a .pdf
+# name (text_origin not-a-pdf).
+#
+# Access (2026-12-22): robots.txt is 24 NUL bytes (no rules); Cloudflare, no
+# challenge. Default pace. 26 requests per run, ~56 MB, about a minute.
+#
+# Hash: url|title|sha256 of the file. The files send no Content-Length,
+# Last-Modified or ETag, on HEAD or GET, so the bytes are the only stamp.
+# No dates: the table has none, and the years in titles are not publication
+# dates.
+
+regulator: "Lahore Development Authority (LDA)"
+owner: Fakih
+
+sources:
+
+  # IDENTITY -- the default (document_url, doc_path, title), no override.
+  # document_url is the file name under /downloads/file/, which is also the
+  # site's only id. A renamed file reads as a new row; the old row is not
+  # marked disappeared and stays in the workbook until someone retires it.
+
+  - name: "Documents"
+    mode: custom
+    crawler_class: "crawler.lda_crawler.LDACrawler"
+    init_kwargs:
+      regulator: "Lahore Development Authority (LDA)"
+      source_system: "Documents"

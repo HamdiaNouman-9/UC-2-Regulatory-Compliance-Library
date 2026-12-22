@@ -320,6 +320,10 @@ CRAWL_AS_SIGNAL = {
     # a download only for files not in the text cache. Pages carry no change
     # stamp; file sizes are in each row's hash. See change_signals.yml.
     "Capital Development Authority Islamabad (CDA)": ("cda", False),
+    # LDA (Pakistan) joined 2026-12-22 -- four GETs to find the Documents list
+    # and one GET per kept file. The files carry no change stamp; each row's
+    # hash has the file's sha256. See change_signals.yml.
+    "Lahore Development Authority (LDA)": ("lda", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1324,6 +1328,19 @@ def _monitor_cda_impl() -> dict:
     rep = _crawl_into_db("cda", False)
     logger.info("Capital Development Authority Islamabad (CDA): %s", rep)
     return {"Capital Development Authority Islamabad (CDA)": rep}
+
+
+def monitor_lda() -> dict:
+    """WEEKLY, AND OFF. Lahore Development Authority: the Downloads "Documents"
+    table, six document types; the crawl is the signal. Leave the slot disabled
+    until output/workbooks/lda.xlsx is promoted."""
+    return _run_exclusive("monitor_lda", _monitor_lda_impl)
+
+
+def _monitor_lda_impl() -> dict:
+    rep = _crawl_into_db("lda", False)
+    logger.info("Lahore Development Authority (LDA): %s", rep)
+    return {"Lahore Development Authority (LDA)": rep}
 
 
 def monitor_edb() -> dict:
