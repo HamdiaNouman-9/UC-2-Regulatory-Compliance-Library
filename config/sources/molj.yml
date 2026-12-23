@@ -46,8 +46,9 @@ owner: Fakih
 
 sources:
 
-  # The titles filter is the site's exact listing text; a renamed or removed
-  # law stops the run instead of reading as withdrawn.
+  # A named law is picked by its law page, which holds through a retitle. A law
+  # gone from the listing is left out with a warning; with no documents the
+  # source is held for a person, not withdrawn.
   - name: "Financial Institutions (Recovery of Finances) Ordinance, 2001"
     mode: custom
     crawler_class: "crawler.molj_crawler.MOLJCrawler"
@@ -56,7 +57,7 @@ sources:
       source_system: "Federal Laws"
       folder: "Financial Institutions (Recovery of Finances) Ordinance, 2001"
       listing_url: "LGu0xAD?alp=F&page=1&action=inactive"
-      titles: ["Financial Institutions (Recovery of Finances) Ordinance, 2001"]
+      pages: ["UY2FqaJw1-apaUY2Fqa-apaUY2Npa5lk-sg-jjjjjjjjjjjjj"]
 
   - name: "Stamp Act, 1899"
     mode: custom
@@ -66,10 +67,8 @@ sources:
       source_system: "Federal Laws"
       folder: "Stamp Act, 1899"
       listing_url: "LGu0xAD?alp=S&page=1&action=inactive"
-      titles: ["Stamp Act, 1899"]
+      pages: ["UY2FqaJw1-apaUY2Fqa-cpg%3D-sg-jjjjjjjjjjjjj"]
 
-  # A floor, not the count: 37 measured, so a broken listing fails the run
-  # instead of reading as laws withdrawn.
   - name: "Labour Laws"
     mode: custom
     crawler_class: "crawler.molj_crawler.MOLJCrawler"
@@ -78,4 +77,3 @@ sources:
       source_system: "Federal Laws"
       folder: "Labour Laws"
       listing_url: "LGu0xVD-apaUY2Fqa-bg%3D%3D&action=primary&catid=5"
-      min_rows: 30

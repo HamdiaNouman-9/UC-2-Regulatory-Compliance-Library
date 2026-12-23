@@ -72,9 +72,6 @@ SECTION = "Downloads > Documents"
 KEEP = re.compile(r"(?<![a-z])(amendments?|rules?|regulations?|gazette|auction|proforma)(?![a-z])",
                   re.I)
 
-#: Fewer kept rows than this is a broken chunk, not a quiet regulator. Measured
-#: 2026-12-22: 22 of 31.
-MIN_ROWS = 15
 
 _GONE = (404, 410)
 _RETRY_WAITS = (5, 20)            # seconds before the 2nd and 3rd attempt
@@ -391,9 +388,11 @@ class LDACrawler:
         t0 = time.time()
         self._warnings, self._sent = [], 0
         rows, total = self._table()
-        if len(rows) < MIN_ROWS:
-            raise RuntimeError("LDA: %d rows kept of %d, expected at least %d -- refusing to "
-                               "report a partial listing" % (len(rows), total, MIN_ROWS))
+        # Any count is a reading of the site; a short one is the orchestrator's
+        # completeness gate to judge. Zero rows is a broken read.
+        if not rows:
+            raise RuntimeError("LDA: no rows kept of %d in the Downloads chunk -- the "
+                               "page's code changed" % total)
         docs = [self._doc(t, f) for t, f in rows]
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {

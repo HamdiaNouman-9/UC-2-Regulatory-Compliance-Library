@@ -83,12 +83,6 @@ LISTINGS: Dict[str, Tuple[str, str]] = {
     "notices": ("publicNotices", "Public Notices"),
 }
 
-#: Fewer rows than this is a broken page, not a quiet regulator. Measured
-#: 2026-12-20: 21, 1, 341.
-MIN_ROWS = {"bylaws": 15, "ordinance": 1, "notices": 250}
-
-#: Public Notices tab panes -> the site's tab label.
-_TABS = {"pills-home": "Active Notices", "pills-archive": "Archive Notices"}
 
 _DATE_FMT = "%d %b, %Y"          # 16 Dec, 2026
 _FILE_CTYPES = ("pdf", "octet-stream")
@@ -447,13 +441,24 @@ class CDACrawler:
             return cut
         return full
 
+    def _tabs(self, page: BeautifulSoup) -> List[Tuple[BeautifulSoup, str]]:
+        """(pane, tab label) for every tab the page shows, so a tab the site adds
+        is read and one it drops reads as its rows gone."""
+        tabs = []
+        for button in page.select("[role=tab][data-bs-target^='#']"):
+            target = button["data-bs-target"]
+            pane = page.select_one("div.tab-pane%s" % target)
+            if pane is None:
+                self._warn("coverage gap: tab %r has no pane %s" % (_text(button), target))
+                continue
+            tabs.append((pane, _text(button) or target.lstrip("#")))
+        if not tabs:
+            raise RuntimeError("no notice tabs on %s -- the page changed shape" % self.seed_url)
+        return tabs
+
     def _notices(self, page: BeautifulSoup) -> List[RegulatoryDocument]:
         docs, seen = [], set()
-        for pane_id, tab in _TABS.items():
-            pane = page.select_one("div.tab-pane#%s" % pane_id)
-            if pane is None:
-                raise RuntimeError("no #%s tab on %s -- the page changed shape"
-                                   % (pane_id, self.seed_url))
+        for pane, tab in self._tabs(page):
             for li in pane.select("li.list-group-item"):
                 label = _text(li.find("strong"))
                 raw_date = _text(li.find("small"))
@@ -486,10 +491,11 @@ class CDACrawler:
         self._warnings, self._stamps, self._texts, self._sent = [], {}, {}, 0
         page = self._soup(self.seed_url, "listing")
         docs = getattr(self, "_" + self.listing)(page)
-        if len(docs) < MIN_ROWS[self.listing]:
-            raise RuntimeError(
-                "CDA %s: %d rows, expected at least %d -- refusing to report a "
-                "partial listing" % (self.listing, len(docs), MIN_ROWS[self.listing]))
+        # Any count is a reading of the site; a short one is the orchestrator's
+        # completeness gate to judge. Zero rows is a broken read.
+        if not docs:
+            raise RuntimeError("CDA %s: no rows on %s -- the page changed shape"
+                               % (self.listing, self.seed_url))
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": self.seed_url, "links": len(docs), "unread": 0,

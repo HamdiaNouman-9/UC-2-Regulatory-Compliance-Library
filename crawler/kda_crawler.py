@@ -84,11 +84,6 @@ LISTINGS: Dict[str, Tuple[str, str]] = {
     "circulars": ("rbCircular", "Circulars"),
 }
 
-#: Fewer rows than this is a broken page, not a quiet regulator. Measured
-#: 2026-12-17: 5, 24, 2. Rows are only ever added here (2016 rows still
-#: listed), so a drop below these is the page, not the publisher.
-MIN_ROWS = {"notifications": 3, "orders": 12, "circulars": 1}
-
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff"}
 _FILE_CTYPES = ("image/", "pdf", "officedocument", "msword", "octet-stream")
 _FILE_ID = re.compile(r"^(\d+)_")
@@ -230,9 +225,11 @@ class KDACrawler:
             fname = _file_name(href)
             m = _FILE_ID.match(fname)
             if m is None:
-                raise RuntimeError(
-                    "file name without the numeric id this source's identity "
-                    "rests on: %s -- see config/sources/kda.yml" % href)
+                # Identity rests on the id (config/sources/kda.yml). The row is
+                # left out and the run flagged, so its absence is not a withdrawal.
+                self._warnings.append("coverage gap: file name without the numeric id, "
+                                      "row left out: %s" % href)
+                continue
             try:
                 published = datetime.strptime(raw_date, _DATE_FMT).date().isoformat()
             except ValueError:
@@ -268,21 +265,34 @@ class KDACrawler:
             ))
         return docs
 
+    def _one_per_id(self, docs: List[RegulatoryDocument]) -> List[RegulatoryDocument]:
+        """First row per file id. A plain repeat is dropped; two different rows
+        on one id flag the run, since one of them cannot be stored."""
+        kept: Dict[str, RegulatoryDocument] = {}
+        for d in docs:
+            fid = d.extra_meta["kda_file_id"]
+            first = kept.get(fid)
+            if first is None:
+                kept[fid] = d
+            elif (first.document_url, first.title) == (d.document_url, d.title):
+                self._warnings.append("listed twice, kept once: %s %r" % (fid, d.title[:80]))
+            else:
+                self._warnings.append("coverage gap: file id %s on two rows, first kept, "
+                                      "%r left out" % (fid, d.title[:80]))
+        return list(kept.values())
+
     # ------------------------------------------------------------------ #
     def fetch_documents(self, limit: Optional[int] = None) -> List[RegulatoryDocument]:
         t0 = time.time()
         self._warnings, self._sent = [], 0
         page, url = self._filtered_page()
         docs = self._rows(page, url)
-        if len(docs) < MIN_ROWS[self.listing]:
-            raise RuntimeError(
-                "KDA %s: %d rows, expected at least %d -- refusing to report a "
-                "partial listing" % (self.listing, len(docs), MIN_ROWS[self.listing]))
-        ids = [d.extra_meta["kda_file_id"] for d in docs]
-        if len(set(ids)) != len(ids):
-            raise RuntimeError("KDA %s: duplicate file ids %s -- identity would "
-                               "collapse rows" % (self.listing,
-                                                  sorted({i for i in ids if ids.count(i) > 1})))
+        # Any count is a reading of the site; a short one is the orchestrator's
+        # completeness gate to judge. Zero rows under a present grid is a broken read.
+        if not docs:
+            raise RuntimeError("KDA %s: no rows in %s on %s -- the page changed shape"
+                               % (self.listing, _GRID, url))
+        docs = self._one_per_id(docs)
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": self.seed_url, "filter": self.radio, "links": len(docs),

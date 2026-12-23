@@ -75,9 +75,6 @@ LISTINGS: Dict[str, Tuple[str, str]] = {
     "orders": ("notifications/", "Office Orders / Circulars"),
 }
 
-#: Fewer rows than this is a broken page, not a quiet regulator. Measured
-#: 2026-12-22: 1, 189.
-MIN_ROWS = {"laws": 1, "orders": 150}
 
 _FILE_CTYPES = ("pdf", "image/", "octet-stream")
 _IMAGE_EXTS = (".jpg", ".jpeg", ".png")
@@ -406,7 +403,8 @@ class KMCCrawler:
         for tr in rows:
             cells = tr.find_all("td")
             if len(cells) < 4:
-                self._warn("row %s has %d cells" % (tr.get("data-row_id"), len(cells)))
+                self._warn("coverage gap: row %s has %d cells, left out"
+                           % (tr.get("data-row_id"), len(cells)))
                 continue
             name, year = _text(cells[1]), _text(cells[2])
             a = cells[3].find("a", href=True)
@@ -428,7 +426,8 @@ class KMCCrawler:
         for tr in body.find_all("tr"):
             cells = tr.find_all("td", recursive=False)
             if len(cells) != 3:
-                self._warn("row with %d cells: %r" % (len(cells), _text(tr)[:80]))
+                self._warn("coverage gap: row with %d cells, left out: %r"
+                           % (len(cells), _text(tr)[:80]))
                 continue
             date, desc = _text(cells[0]), _CUT.sub("", _text(cells[1]))
             if not _ISO.match(date):
@@ -456,10 +455,11 @@ class KMCCrawler:
         self._warnings, self._stamps, self._texts, self._sent = [], {}, {}, 0
         page = self._soup(self.seed_url)
         docs = getattr(self, "_" + self.listing)(page)
-        if len(docs) < MIN_ROWS[self.listing]:
-            raise RuntimeError(
-                "KMC %s: %d rows, expected at least %d -- refusing to report a "
-                "partial listing" % (self.listing, len(docs), MIN_ROWS[self.listing]))
+        # Any count is a reading of the site; a short one is the orchestrator's
+        # completeness gate to judge. Zero rows is a broken read.
+        if not docs:
+            raise RuntimeError("KMC %s: no rows on %s -- the page changed shape"
+                               % (self.listing, self.seed_url))
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": self.seed_url, "links": len(docs), "unread": 0,

@@ -3,8 +3,9 @@
 
 Pakistan Code (pakistancode.gov.pk) is the ministry's database of federal laws:
 server-rendered PHP, no API. One source per brief row, each a listing page
-plus an optional title filter:
-  - a law picked from the A-Z list (the FIRO Ordinance, the Stamp Act), or
+plus an optional filter:
+  - a law picked from the A-Z list by its law page (the FIRO Ordinance, the
+    Stamp Act), so a retitled law is still found, or
   - a whole category list (Labour Laws, every law as listed).
 
 One row per law. The listing row gives the title, the Act number
@@ -30,7 +31,7 @@ import time
 import unicodedata
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -105,16 +106,14 @@ def _pdf_text(body: bytes, url: str) -> Tuple[str, str, dict]:
 
 
 class MOLJCrawler:
-    """One listing (A-Z letter or category), optionally narrowed to named titles."""
+    """One listing (A-Z letter or category), optionally narrowed to named law pages."""
 
     def __init__(
         self,
         listing_url: str,
         folder: str,
-        #: Keep only these listing titles; empty = every law on the listing.
-        titles: Optional[List[str]] = None,
-        #: Fewer rows than this is a broken listing, not withdrawn laws.
-        min_rows: int = 1,
+        #: Keep only the laws at these law pages; empty = every law on the listing.
+        pages: Optional[List[str]] = None,
         regulator: str = REGULATOR,
         source_system: str = SOURCE_SYSTEM,
         #: One ranged GET per PDF for size and Last-Modified.
@@ -127,8 +126,7 @@ class MOLJCrawler:
     ):
         self.listing_url = urljoin(BASE, listing_url)
         self.folder = folder
-        self.titles = list(titles or [])
-        self.min_rows = max(int(min_rows), len(self.titles), 1)
+        self.pages = [urljoin(BASE, p) for p in (pages or [])]
         self.regulator = regulator
         self.source_system = source_system
         self.fetch_stamps = fetch_stamps
@@ -330,17 +328,15 @@ class MOLJCrawler:
         t0 = time.time()
         self._warnings, self._sent = [], 0
         rows = self._listing()
-        if self.titles:
-            found = {r["title"]: r for r in rows}
-            missing = [t for t in self.titles if t not in found]
-            if missing:
-                raise RuntimeError("MOLJ: %r not on %s -- renamed or removed; refusing to "
-                                   "report it withdrawn" % (missing, self.listing_url))
-            rows = [found[t] for t in self.titles]
-        if len(rows) < self.min_rows:
-            raise RuntimeError("MOLJ: %d laws on %s, expected at least %d -- refusing to "
-                               "report a partial listing" % (len(rows), self.listing_url,
-                                                             self.min_rows))
+        if self.pages:
+            # A law gone from a listing that still reads is the site's change: it
+            # is left out, and the orchestrator holds a source with no documents
+            # for a person instead of withdrawing it.
+            found = {unquote(r["page"]): r for r in rows}
+            for p in self.pages:
+                if unquote(p) not in found:
+                    self._warn("law page %s not on %s -- left out" % (p, self.listing_url))
+            rows = [found[unquote(p)] for p in self.pages if unquote(p) in found]
         docs = [self._doc(r) for r in rows]
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {

@@ -63,9 +63,6 @@ REGULATOR = "Federal Ombudsman of Pakistan (FOP)"
 SEED = "https://www.mohtasib.gov.pk/Detail/OGM4YzViMzItYzUzMS00MDVjLWJkZjAtZTEyMjBmMWY3NWVm"
 LABEL = "Legal Framework"
 
-#: Fewer rows than this is a broken page. Measured 2026-12-22: 18.
-MIN_ROWS = 12
-
 _FILE_CTYPES = ("pdf", "octet-stream")
 _GONE = (404, 410)
 _RETRY_WAITS = (5, 20)
@@ -419,9 +416,10 @@ class FOPCrawler:
         self._warnings, self._stamps, self._texts, self._sent = [], {}, {}, 0
         page = self._soup(self.seed_url)
         docs = self._items(self._content(page, self.seed_url), self.seed_url, LABEL, 0)
-        if len(docs) < MIN_ROWS:
-            raise RuntimeError("FOP: %d rows, expected at least %d -- refusing to report "
-                               "a partial listing" % (len(docs), MIN_ROWS))
+        # Any count is a reading of the site; a short one is the orchestrator's
+        # completeness gate to judge. Zero rows is a broken read.
+        if not docs:
+            raise RuntimeError("FOP: no rows on %s -- the page changed shape" % self.seed_url)
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": self.seed_url, "links": len(docs), "unread": 0,
