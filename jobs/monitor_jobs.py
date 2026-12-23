@@ -327,6 +327,9 @@ CRAWL_AS_SIGNAL = {
     # KMC (Pakistan) joined 2026-12-22 -- one GET per page, one HEAD per file;
     # a download only for files not in the text cache. See change_signals.yml.
     "Karachi Metropolitan Corporation (KMC)": ("kmc", False),
+    # FOP (Pakistan) joined 2026-12-22 -- three page GETs and a ranged GET per
+    # file (HEAD answers 500); a download only for files not in the text cache.
+    "Federal Ombudsman of Pakistan (FOP)": ("fop", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1357,6 +1360,19 @@ def _monitor_kmc_impl() -> dict:
     rep = _crawl_into_db("kmc", False)
     logger.info("Karachi Metropolitan Corporation (KMC): %s", rep)
     return {"Karachi Metropolitan Corporation (KMC)": rep}
+
+
+def monitor_fop() -> dict:
+    """WEEKLY, AND OFF. Federal Ombudsman of Pakistan: the Legal Framework page
+    and its two sub-pages; the crawl is the signal. Leave the slot disabled
+    until output/workbooks/fop.xlsx is promoted."""
+    return _run_exclusive("monitor_fop", _monitor_fop_impl)
+
+
+def _monitor_fop_impl() -> dict:
+    rep = _crawl_into_db("fop", False)
+    logger.info("Federal Ombudsman of Pakistan (FOP): %s", rep)
+    return {"Federal Ombudsman of Pakistan (FOP)": rep}
 
 
 def monitor_edb() -> dict:

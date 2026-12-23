@@ -1,0 +1,59 @@
+# Federal Ombudsman of Pakistan (FOP) -- Pakistan (federal)
+#
+# Scope: "Legal Framework Details" -- the Legal Framework page of
+# mohtasib.gov.pk (the Office of the Wafaqi Mohtasib, "WMS" on the site) and
+# the two sub-pages its items link to, one hop and no further:
+#
+#   FOP
+#     |- Legal Framework/   18 rows   /Detail/OGM4YzViMzItYzUz...  (measured 2026-12-22)
+#          Office of the Wafaqi Mohtasib (Ombudsman)   6
+#          Employees' Related Rules/Orders              5
+#            > WMS Service Rules and Terms & Conditions of Contract   6 (2 without a file)
+#            > Office Circulars                                       3
+#
+# One hop because the two sub-pages are items of the named list and hold files
+# directly; anything they link onward would leave the section.
+#
+# NOT crawled: the Urdu versions as rows of their own (English only; the 1983
+# Order's and 2013 Act's Urdu files are in urdu_url of the English row, as CFPB
+# carries its translations); the hidden link on the trailing "." after the
+# Compendium, which points at the earlier January 2026 revision; every other
+# menu page.
+#
+# Text: 13 of the 16 files are image scans (~180 pages). The crawler puts each
+# English file's text in extra_meta.content_text through
+# processor/Text_Extractor.py; a scan is OCR'd in English, then Urdu+English
+# (needs the urd traineddata). Text is cached by row fingerprint under
+# output/.cache/fop_text, so only a new or changed file is read again. The two
+# Service Rules items whose links the site has commented out are rows without
+# a file (extra_meta.text_status).
+#
+# Access (2026-12-22): robots.txt 404 (no rules); ASP.NET on IIS, no challenge.
+# Default pace. Every HEAD answers HTTP 500, so file sizes come from a one-byte
+# ranged GET. The server drops connections mid-body (2 of 19 downloads cut
+# short in recon); a short body is retried. 21 requests per run with the text
+# cached.
+#
+# Hash: url|title|file size, plus the Urdu url and size where there is one.
+# No dates: the page has none.
+
+regulator: "Federal Ombudsman of Pakistan (FOP)"
+owner: Fakih
+
+sources:
+
+  # IDENTITY -- (doc_path, title). document_url is left out because the site
+  # re-uploads a revised document under a new file name: the Compendium was
+  # linked as "Compendium for investigation.pdf" (2024-03), "..._updated.pdf"
+  # (2024-05), "... 26.12.24-latest (1).pdf" (2025) and "..._12_05_2026.pdf"
+  # (now). With the url in identity each revision would read as a new row and
+  # the old one as disappeared; without it, a revision reads as modified with a
+  # new version. Titles are distinct across the page and sub-pages. A title
+  # edited on the site reads as a new row and the old one as disappeared.
+  - name: "Legal Framework"
+    mode: custom
+    crawler_class: "crawler.fop_crawler.FOPCrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Federal Ombudsman of Pakistan (FOP)"
+      source_system: "Legal Framework"

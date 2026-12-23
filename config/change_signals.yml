@@ -2545,5 +2545,23 @@ sources:
     confirm: false
     identity: [doc_path, title, published_date]
 
+# FOP (PAKISTAN), added 2026-12-22. `crawl`: three page GETs (the Legal
+# Framework page and its two sub-pages) and one one-byte ranged GET per file
+# for its size -- 21 requests, under a minute. A file is downloaded only when
+# its row fingerprint is not in output/.cache/fop_text. Measured against the
+# cheaper signals:
+#   publisher stamp   the pages send no Last-Modified or ETag; the files do,
+#                     but a new or renamed item shows only on the page
+#   JSON listing      none: server-rendered ASP.NET
+#   stored-inventory  HEAD answers HTTP 500; a sweep of stored files cannot
+#                     see a new item or a revision under a new file name
+# Each row's hash is url|title|file size (plus the Urdu url and size).
+# Slot disabled; source_system and identity must match config/sources/fop.yml.
+  - regulator: "Federal Ombudsman of Pakistan (FOP)"
+    source_system: "Legal Framework"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

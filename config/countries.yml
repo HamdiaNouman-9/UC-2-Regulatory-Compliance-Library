@@ -184,3 +184,5 @@ countries:
     - "Lahore Development Authority (LDA)"
     # Onboarded 2026-12-22 with config/sources/kmc.yml.
     - "Karachi Metropolitan Corporation (KMC)"
+    # Onboarded 2026-12-22 with config/sources/fop.yml.
+    - "Federal Ombudsman of Pakistan (FOP)"
