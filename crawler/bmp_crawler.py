@@ -54,7 +54,6 @@ SOURCE_SYSTEM = "Rules & Regulations"
 PAGE = "https://www.bankingmohtasib.gov.pk/website/WebPages.aspx?pageid=6&lang=E"
 HEADING = "BMP Rules & Regulations"
 
-_FILE_CTYPES = ("pdf", "octet-stream", "msword", "officedocument")
 _GONE = (404, 410)
 _RETRY_WAITS = (5, 20)
 _ILLEGAL_XLSX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -63,6 +62,10 @@ _TEXT_CACHE = pathlib.Path(__file__).resolve().parents[1] / "output" / ".cache" 
 
 class _ShortBody(requests.RequestException):
     """A 200 whose body stopped before its Content-Length."""
+
+
+class _NotAFile(Exception):
+    """A file link that answered with a web page."""
 
 
 def _text(el) -> str:
@@ -181,7 +184,8 @@ class BMPCrawler:
         return r
 
     def _stamp(self, url: str) -> Tuple[str, str, str]:
-        """(file size, Last-Modified, basis) from a one-byte ranged GET."""
+        """(file size, Last-Modified, basis) from a one-byte ranged GET. Any file
+        type is stamped; a web page answering raises _NotAFile."""
         if not self.fetch_stamps:
             return "", "", "url|title (WEAK)"
         r = self._request(url, headers={"Range": "bytes=0-0"})
@@ -190,7 +194,9 @@ class BMPCrawler:
             length = (r.headers.get("Content-Range") or "").rpartition("/")[2].strip()
         else:
             length = (r.headers.get("Content-Length") or "").strip()
-        if r.status_code in (200, 206) and any(c in ctype for c in _FILE_CTYPES) and length.isdigit():
+        if r.status_code in (200, 206) and "html" in ctype:
+            raise _NotAFile(url)
+        if r.status_code in (200, 206) and length.isdigit():
             return length, (r.headers.get("Last-Modified") or "").strip(), "url|title|length|last-modified"
         if r.status_code in _GONE:
             self._warn("stamp of %s: HTTP %d -- weak hash" % (url, r.status_code))
@@ -279,10 +285,14 @@ class BMPCrawler:
                                % (self.heading, self.page_url))
         return links
 
-    def _doc(self, title: str, url: str) -> RegulatoryDocument:
+    def _doc(self, title: str, url: str) -> Optional[RegulatoryDocument]:
         meta: Dict[str, object] = {"section_path": "%s > %s" % (self.source_system, title),
                                    "record_kind": "document", "found_on": self.page_url}
-        length, modified, basis = self._stamp(url)
+        try:
+            length, modified, basis = self._stamp(url)
+        except _NotAFile:
+            self._warn("coverage gap: %s answers with a web page, not a file -- row left out" % url)
+            return None
         key = "%s|%s|%s|%s" % (url, title, length, modified)
         if length:
             meta["file_stamp"] = length
@@ -313,12 +323,14 @@ class BMPCrawler:
     def fetch_documents(self, limit: Optional[int] = None) -> List[RegulatoryDocument]:
         t0 = time.time()
         self._warnings, self._sent = [], 0
-        docs = [self._doc(t, u) for t, u in self._links()]
+        docs = [d for d in (self._doc(t, u) for t, u in self._links()) if d is not None]
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": self.page_url, "links": len(docs), "unread": 0,
                     "blocked_pages": 0, "weak_hashes": weak,
                     "requests": self._sent, "warnings": list(self._warnings)},
+            # CompositeCrawler forwards gap warnings to the gate only from this key.
+            "coverage_gaps": [w for w in self._warnings if "coverage gap" in w.lower()],
             "by_source": {self.source_system: len(docs)},
             "source": self.page_url,
         }

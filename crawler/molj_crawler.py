@@ -54,7 +54,6 @@ REGULATOR = "Ministry of Law and Justice (MOLJ)"
 SOURCE_SYSTEM = "Federal Laws"
 BASE = "https://pakistancode.gov.pk/english/"
 
-_FILE_CTYPES = ("pdf", "octet-stream")
 _GONE = (404, 410)
 _RETRY_WAITS = (5, 20)
 _ILLEGAL_XLSX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -63,6 +62,10 @@ _TEXT_CACHE = pathlib.Path(__file__).resolve().parents[1] / "output" / ".cache" 
 
 class _ShortBody(requests.RequestException):
     """A 200 whose body stopped before its Content-Length."""
+
+
+class _NotAFile(Exception):
+    """A file link that answered with a web page."""
 
 
 def _text(el) -> str:
@@ -189,7 +192,8 @@ class MOLJCrawler:
         return BeautifulSoup(r.text, PARSER)
 
     def _stamp(self, url: str) -> Tuple[str, str, str]:
-        """(file size, Last-Modified, basis) from a one-byte ranged GET."""
+        """(file size, Last-Modified, basis) from a one-byte ranged GET. A web
+        page answering raises _NotAFile."""
         if not self.fetch_stamps:
             return "", "", "url|title (WEAK)"
         r = self._request(url, headers={"Range": "bytes=0-0"})
@@ -198,7 +202,9 @@ class MOLJCrawler:
             length = (r.headers.get("Content-Range") or "").rpartition("/")[2].strip()
         else:
             length = (r.headers.get("Content-Length") or "").strip()
-        if r.status_code in (200, 206) and any(c in ctype for c in _FILE_CTYPES) and length.isdigit():
+        if r.status_code in (200, 206) and "html" in ctype:
+            raise _NotAFile(url)
+        if r.status_code in (200, 206) and length.isdigit():
             return length, (r.headers.get("Last-Modified") or "").strip(), "url|title|length|last-modified"
         if r.status_code in _GONE:
             self._warn("stamp of %s: HTTP %d -- weak hash" % (url, r.status_code))
@@ -285,13 +291,17 @@ class MOLJCrawler:
             self._warn("%d PDFs on %s, first kept" % (len(pdfs), page_url))
         return pdfs[0] if pdfs else ""
 
-    def _doc(self, row: dict) -> RegulatoryDocument:
+    def _doc(self, row: dict) -> Optional[RegulatoryDocument]:
         title, page = row["title"], row["page"]
         pdf = self._pdf_of(page)
         meta: Dict[str, object] = {"section_path": "%s > %s" % (self.source_system, self.folder),
                                    "record_kind": "document", "found_on": self.listing_url}
         if pdf:
-            length, modified, basis = self._stamp(pdf)
+            try:
+                length, modified, basis = self._stamp(pdf)
+            except _NotAFile:
+                self._warn("coverage gap: %s answers with a web page, not a file -- row left out" % pdf)
+                return None
             key = "%s|%s|%s|%s" % (pdf, title, length, modified)
             if length:
                 meta["file_stamp"] = length
@@ -335,14 +345,17 @@ class MOLJCrawler:
             found = {unquote(r["page"]): r for r in rows}
             for p in self.pages:
                 if unquote(p) not in found:
-                    self._warn("law page %s not on %s -- left out" % (p, self.listing_url))
+                    self._warn("coverage gap: law page %s not on %s -- left out"
+                               % (p, self.listing_url))
             rows = [found[unquote(p)] for p in self.pages if unquote(p) in found]
-        docs = [self._doc(r) for r in rows]
+        docs = [d for d in (self._doc(r) for r in rows) if d is not None]
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": self.listing_url, "links": len(docs), "unread": 0,
                     "blocked_pages": 0, "weak_hashes": weak,
                     "requests": self._sent, "warnings": list(self._warnings)},
+            # CompositeCrawler forwards gap warnings to the gate only from this key.
+            "coverage_gaps": [w for w in self._warnings if "coverage gap" in w.lower()],
             "by_source": {self.source_system: len(docs)},
             "source": self.listing_url,
         }

@@ -28,9 +28,11 @@ crawler does. Text is cached by row fingerprint under output/.cache/kmc_text.
 The orders' files are JPEG scans: not downloaded and not OCR'd, as KDA treats
 its images (the MLCU precedent); extra_meta text_status says so.
 
-Hash: url|title|date|Content-Length from a HEAD on the file; title|date for a
-row without a file. A HEAD that fails for any reason but 404 is retried, then
-stops the crawl rather than store a hash that moves on the next good run.
+Hash: url|title|date|Content-Length|Last-Modified from a HEAD on the file;
+title|date for a row without a file. The files' Last-Modified are real upload
+times, so a same-size replacement still moves the hash. A HEAD that fails for
+any reason but 404 is retried, then stops the crawl; one that answers with a
+web page leaves the row out with a coverage gap warning.
 """
 from __future__ import annotations
 
@@ -76,7 +78,6 @@ LISTINGS: Dict[str, Tuple[str, str]] = {
 }
 
 
-_FILE_CTYPES = ("pdf", "image/", "octet-stream")
 _IMAGE_EXTS = (".jpg", ".jpeg", ".png")
 _GONE = (404, 410)                # a file or page the site no longer has
 _RETRY_WAITS = (5, 20)            # seconds before the 2nd and 3rd attempt
@@ -86,6 +87,10 @@ _TEXT_CACHE = pathlib.Path(__file__).resolve().parents[1] / "output" / ".cache" 
 #: Mean tesseract confidence below which English OCR is taken as unread (the
 #: CDA measure: Urdu scans score about 24 in English, English text 68 and up).
 _MIN_ENG_CONF = 40
+
+
+class _NotAFile(Exception):
+    """A file link that answered with a web page."""
 
 
 def _text(el) -> str:
@@ -280,17 +285,21 @@ class KMCCrawler:
         r.encoding = "utf-8"
         return BeautifulSoup(r.text, PARSER)
 
-    def _stamp(self, url: str) -> Tuple[str, str]:
-        """(Content-Length, basis) for a file, from its HEAD; once per URL."""
+    def _stamp(self, url: str) -> Tuple[str, str, str]:
+        """(Content-Length, Last-Modified, basis) for a file, from its HEAD; once
+        per URL. Any file type is stamped; a web page answering raises _NotAFile."""
         if url in self._stamps:
             return self._stamps[url]
-        out = ("", "url|title|date (WEAK)")
+        out = ("", "", "url|title|date (WEAK)")
         if self.fetch_stamps:
             r = self._request("HEAD", url)
             ctype = (r.headers.get("Content-Type") or "").lower()
             length = (r.headers.get("Content-Length") or "").strip()
-            if r.status_code == 200 and any(c in ctype for c in _FILE_CTYPES) and length:
-                out = (length, "url|title|date|length")
+            if r.status_code == 200 and "html" in ctype:
+                raise _NotAFile(url)
+            if r.status_code == 200 and length:
+                out = (length, (r.headers.get("Last-Modified") or "").strip(),
+                       "url|title|date|length|last-modified")
             elif r.status_code in _GONE:
                 self._warn("HEAD %s: HTTP %d -- weak hash" % (url, r.status_code))
             else:
@@ -301,7 +310,7 @@ class KMCCrawler:
         return out
 
     def _cache_path(self, fp: str) -> pathlib.Path:
-        # The fingerprint moves with the url, title, date or file size, which is
+        # The fingerprint moves with the url, title, date or file stamp, which is
         # when the text needs reading again.
         return self.text_cache_dir / ("%s.json" % hashlib.sha1(fp.encode("utf-8")).hexdigest())
 
@@ -352,10 +361,18 @@ class KMCCrawler:
         return out
 
     def _doc(self, title: str, href: str, date: str = "", year: str = "",
-             **meta) -> RegulatoryDocument:
+             **meta) -> Optional[RegulatoryDocument]:
+        modified = ""
         if href:
-            length, basis = self._stamp(href)
-            key = "%s|%s|%s|%s" % (href, title, date or year, length)
+            try:
+                length, modified, basis = self._stamp(href)
+            except _NotAFile:
+                self._warn("coverage gap: %s answers with a web page, not a file -- row left out" % href)
+                return None
+            key = "%s|%s|%s|%s|%s" % (href, title, date or year, length, modified)
+            if modified:
+                # The shape dynamic_crawler/fingerprint.version_token writes.
+                meta["version_token"] = "%s|%s" % (modified, length)
         else:
             length, basis = "", "title|date (no file)"
             key = "|%s|%s" % (title, date)
@@ -454,10 +471,12 @@ class KMCCrawler:
         t0 = time.time()
         self._warnings, self._stamps, self._texts, self._sent = [], {}, {}, 0
         page = self._soup(self.seed_url)
-        docs = getattr(self, "_" + self.listing)(page)
+        found = getattr(self, "_" + self.listing)(page)
+        docs = [d for d in found if d is not None]
         # Any count is a reading of the site; a short one is the orchestrator's
-        # completeness gate to judge. Zero rows is a broken read.
-        if not docs:
+        # completeness gate to judge. Zero rows is a broken read; rows left out
+        # with a coverage gap are not.
+        if not found:
             raise RuntimeError("KMC %s: no rows on %s -- the page changed shape"
                                % (self.listing, self.seed_url))
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
@@ -465,6 +484,8 @@ class KMCCrawler:
             "run": {"seed": self.seed_url, "links": len(docs), "unread": 0,
                     "blocked_pages": 0, "weak_hashes": weak,
                     "requests": self._sent, "warnings": list(self._warnings)},
+            # CompositeCrawler forwards gap warnings to the gate only from this key.
+            "coverage_gaps": [w for w in self._warnings if "coverage gap" in w.lower()],
             "by_source": {self.source_system: len(docs)},
             "source": self.seed_url,
         }

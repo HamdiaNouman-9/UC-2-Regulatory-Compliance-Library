@@ -18,6 +18,9 @@ One row per PDF. Titles:
   - Public Notices: the listing label; when the listing cuts it ("..."), the
     full title from the notice's Details page (111 of 342), which is the same
     text uncut. Ten cut notices have no Details page and keep the cut label.
+    Each full title is kept under output/.cache/cda_titles by Details URL; if
+    that page later goes or names something else, the kept title is used so
+    the row's identity holds. With no kept title the cut label is used.
   - Ordinance: the link text before "Updated:"; the date after it is a
     revision date, so it goes in last_updated_date, not published_date.
 
@@ -85,7 +88,7 @@ LISTINGS: Dict[str, Tuple[str, str]] = {
 
 
 _DATE_FMT = "%d %b, %Y"          # 16 Dec, 2026
-_FILE_CTYPES = ("pdf", "octet-stream")
+_FILE_EXTS = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png")
 _GONE = (404, 410)                # a file or page the site no longer has
 _RETRY_WAITS = (5, 20)            # seconds before the 2nd and 3rd attempt
 _ILLEGAL_XLSX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -93,6 +96,11 @@ _ILLEGAL_XLSX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 #: crawler/cbi_crawler.py does. A cache under output/ (gitignored): delete it
 #: and the next run downloads every file again.
 _TEXT_CACHE = pathlib.Path(__file__).resolve().parents[1] / "output" / ".cache" / "cda_text"
+_TITLE_CACHE = _TEXT_CACHE.parent / "cda_titles"
+
+
+class _NotAFile(Exception):
+    """A file link that answered with a web page."""
 
 
 def _text(el) -> str:
@@ -103,7 +111,12 @@ def _text(el) -> str:
 
 
 def _is_file(url: str) -> bool:
-    return urlsplit(url).path.lower().endswith(".pdf")
+    return urlsplit(url).path.lower().endswith(_FILE_EXTS)
+
+
+def _file_type(url: str) -> Optional[str]:
+    ext = urlsplit(url).path.rpartition(".")[2].upper()
+    return ext if url and 2 <= len(ext) <= 4 else None
 
 
 def _clean(text: str) -> str:
@@ -219,6 +232,8 @@ class CDACrawler:
         extract_text: bool = True,
         #: Where text is cached by fingerprint; empty = output/.cache/cda_text.
         text_cache_dir: str = "",
+        #: Where full notice titles are kept by Details URL; empty = output/.cache/cda_titles.
+        title_cache_dir: str = "",
         timeout: float = 60.0,
     ):
         if listing not in LISTINGS:
@@ -231,6 +246,7 @@ class CDACrawler:
         self.fetch_stamps = fetch_stamps
         self.extract_text = extract_text
         self.text_cache_dir = pathlib.Path(text_cache_dir) if text_cache_dir else _TEXT_CACHE
+        self.title_cache_dir = pathlib.Path(title_cache_dir) if title_cache_dir else _TITLE_CACHE
         self.timeout = timeout
         self.session = requests.Session()
         self.session.headers["User-Agent"] = _UA
@@ -285,7 +301,8 @@ class CDACrawler:
         return BeautifulSoup(r.text, PARSER)
 
     def _stamp(self, url: str) -> Tuple[str, str]:
-        """(Content-Length, basis) for a file, from its HEAD; once per URL."""
+        """(Content-Length, basis) for a file, from its HEAD; once per URL. Any
+        file type is stamped; a web page answering raises _NotAFile."""
         if url in self._stamps:
             return self._stamps[url]
         out = ("", "url|title (WEAK)")
@@ -293,7 +310,9 @@ class CDACrawler:
             r = self._request("HEAD", url)
             ctype = (r.headers.get("Content-Type") or "").lower()
             length = (r.headers.get("Content-Length") or "").strip()
-            if r.status_code == 200 and any(c in ctype for c in _FILE_CTYPES) and length:
+            if r.status_code == 200 and "html" in ctype:
+                raise _NotAFile(url)
+            if r.status_code == 200 and length:
                 out = (length, "url|title|length")
             elif r.status_code in _GONE:
                 self._warn("HEAD %s: HTTP %d -- weak hash" % (url, r.status_code))
@@ -347,6 +366,8 @@ class CDACrawler:
                 r = self._request("GET", url)
                 if r.status_code == 200 and r.content[:5] == b"%PDF-":
                     out = _pdf_text(r.content, url)
+                elif r.status_code == 200:
+                    out = ("", "not-a-pdf", {})
                 else:
                     out = ("", "http-%d" % r.status_code, {})
             except requests.RequestException as e:
@@ -358,9 +379,13 @@ class CDACrawler:
         return out
 
     def _doc(self, title: str, href: str, section: str, published: Optional[str] = None,
-             **meta) -> RegulatoryDocument:
+             **meta) -> Optional[RegulatoryDocument]:
         if href:
-            length, basis = self._stamp(href)
+            try:
+                length, basis = self._stamp(href)
+            except _NotAFile:
+                self._warn("coverage gap: %s answers with a web page, not a file -- row left out" % href)
+                return None
             key = "%s|%s|%s" % (href, title, length)
         else:
             length, basis = "", "title|date (no file)"
@@ -380,7 +405,7 @@ class CDACrawler:
             published_date=published,
             year=published[:4] if published else None,
             source_page_url=self.seed_url,
-            file_type="PDF" if href else None,
+            file_type=_file_type(href),
             doc_path=[self.regulator, self.label, title],
             content_hash=content_key(key),
             extra_meta={
@@ -427,19 +452,49 @@ class CDACrawler:
                                   last_updated_date=_date(updated)))
         return docs
 
+    def _title_path(self, detail_url: str) -> pathlib.Path:
+        return self.title_cache_dir / ("%s.json" % hashlib.sha1(detail_url.encode("utf-8")).hexdigest())
+
+    def _kept_title(self, detail_url: str, cut: str) -> str:
+        """The full title last read from this Details page, if it still extends
+        the listing's cut label; else ""."""
+        try:
+            blob = json.loads(self._title_path(detail_url).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return ""
+        full = blob.get("title") or ""
+        return full if blob.get("detail_url") == detail_url and full.startswith(cut[:40]) else ""
+
+    def _keep_title(self, detail_url: str, full: str) -> None:
+        path = self._title_path(detail_url)
+        try:
+            if json.loads(path.read_text(encoding="utf-8")).get("title") == full:
+                return
+        except (OSError, ValueError):
+            pass
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"detail_url": detail_url, "title": full},
+                                       ensure_ascii=False), encoding="utf-8")
+        except OSError as e:
+            self._warn("title cache not written for %s: %s" % (detail_url, e))
+
     def _full_title(self, detail_url: str, cut: str) -> str:
-        """The uncut title from a notice's Details page; the cut label only when the
-        page is gone or names something else, never because a fetch failed."""
+        """The uncut title from a notice's Details page. If the page is gone or
+        names something else, the title last read from it; the cut label only
+        when none was kept. A failed fetch stops the run instead."""
         page = self._soup(detail_url, "notice details", gone_ok=True)
-        if page is None:
-            self._warn("details %s: gone -- cut title kept" % detail_url)
-            return cut
-        full = _text(page.select_one("h4.fw-bold"))
-        if not full.startswith(cut[:40]):
-            self._warn("details %s: title %r does not extend %r -- cut "
-                                  "title kept" % (detail_url, full[:60], cut[:60]))
-            return cut
-        return full
+        full = _text(page.select_one("h4.fw-bold")) if page is not None else ""
+        if full and full.startswith(cut[:40]):
+            self._keep_title(detail_url, full)
+            return full
+        why = "gone" if page is None else "title %r does not extend %r" % (full[:60], cut[:60])
+        kept = self._kept_title(detail_url, cut)
+        if kept:
+            self._warn("details %s: %s -- last full title kept" % (detail_url, why))
+            return kept
+        self._warn("details %s: %s -- cut title kept" % (detail_url, why))
+        return cut
 
     def _tabs(self, page: BeautifulSoup) -> List[Tuple[BeautifulSoup, str]]:
         """(pane, tab label) for every tab the page shows, so a tab the site adds
@@ -465,7 +520,9 @@ class CDACrawler:
                 links = [urljoin(self.seed_url, a["href"].strip())
                          for a in li.find_all("a", href=True)]
                 detail = next((u for u in links if "/publicNotices/" in u), "")
-                href = next((u for u in links if _is_file(u)), "")
+                files = [u for u in links if _is_file(u)]
+                href = next((u for u in files if u.lower().endswith(".pdf")),
+                            files[0] if files else "")
                 if (href, label, raw_date) in seen:
                     self._warn("listed twice, kept once: %s %r"
                                           % (raw_date, label[:80]))
@@ -490,10 +547,12 @@ class CDACrawler:
         t0 = time.time()
         self._warnings, self._stamps, self._texts, self._sent = [], {}, {}, 0
         page = self._soup(self.seed_url, "listing")
-        docs = getattr(self, "_" + self.listing)(page)
+        found = getattr(self, "_" + self.listing)(page)
+        docs = [d for d in found if d is not None]
         # Any count is a reading of the site; a short one is the orchestrator's
-        # completeness gate to judge. Zero rows is a broken read.
-        if not docs:
+        # completeness gate to judge. Zero rows is a broken read; rows left out
+        # with a coverage gap are not.
+        if not found:
             raise RuntimeError("CDA %s: no rows on %s -- the page changed shape"
                                % (self.listing, self.seed_url))
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
@@ -501,6 +560,8 @@ class CDACrawler:
             "run": {"seed": self.seed_url, "links": len(docs), "unread": 0,
                     "blocked_pages": 0, "weak_hashes": weak,
                     "requests": self._sent, "warnings": list(self._warnings)},
+            # CompositeCrawler forwards gap warnings to the gate only from this key.
+            "coverage_gaps": [w for w in self._warnings if "coverage gap" in w.lower()],
             "by_source": {self.source_system: len(docs)},
             "source": self.seed_url,
         }

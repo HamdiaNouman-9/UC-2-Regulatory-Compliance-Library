@@ -35,8 +35,8 @@
 # Access (2026-12-22): robots.txt disallows only /kmc-admin/; no challenge.
 # Default pace. Both pages: 10 requests with the Act's text cached, 11 without.
 #
-# Hash: url|title|date|Content-Length for a row with a file, title|date for a
-# row without one.
+# Hash: url|title|date|Content-Length|Last-Modified for a row with a file,
+# title|date for a row without one.
 
 regulator: "Karachi Metropolitan Corporation (KMC)"
 owner: Fakih

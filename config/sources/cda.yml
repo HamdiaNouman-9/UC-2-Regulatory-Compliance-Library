@@ -32,7 +32,9 @@
 #
 # Titles: By-Laws card labels are cut by the site at ~55 characters (16 of 21)
 # and kept as shown. Public Notices labels cut in the
-# listing (111) take the uncut title from the notice's Details page.
+# listing (111) take the uncut title from the notice's Details page. Each full
+# title is kept in output/.cache/cda_titles; a Details page that later goes
+# keeps its last full title, so the row's identity does not change.
 #
 # Access (2026-12-20): robots.txt allows all; Apache/Laravel, X-RateLimit-Limit
 # 120/min; no challenge. Default pace. Measured 2026-12-22 (export 7): with

@@ -34,7 +34,8 @@
 # short in recon); a short body is retried. 21 requests per run with the text
 # cached.
 #
-# Hash: url|title|file size, plus the Urdu url and size where there is one.
+# Hash: url|title|file size|Last-Modified, plus the Urdu url, size and
+# Last-Modified where there is one.
 # No dates: the page has none.
 
 regulator: "Federal Ombudsman of Pakistan (FOP)"

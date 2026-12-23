@@ -23,11 +23,13 @@ PDF with no readable text (most here are scans) is OCR'd in English, then
 Urdu+English, as the CDA crawler does. Text is cached by row fingerprint under
 output/.cache/fop_text.
 
-Hash: url|title|file size (and the Urdu url and size). The server answers
+Hash: url|title|file size|Last-Modified (and the Urdu url, size and
+Last-Modified); the files carry real upload times. The server answers
 every HEAD with HTTP 500, so the size comes from a one-byte ranged GET
 (Content-Range). It drops connections mid-body, so a GET whose body is shorter
 than its Content-Length is retried like a network error. A size request that
-fails for any reason but 404 is retried, then stops the crawl.
+fails for any reason but 404 is retried, then stops the crawl; a file link
+that answers with a web page leaves the row out with a coverage gap warning.
 """
 from __future__ import annotations
 
@@ -63,7 +65,6 @@ REGULATOR = "Federal Ombudsman of Pakistan (FOP)"
 SEED = "https://www.mohtasib.gov.pk/Detail/OGM4YzViMzItYzUzMS00MDVjLWJkZjAtZTEyMjBmMWY3NWVm"
 LABEL = "Legal Framework"
 
-_FILE_CTYPES = ("pdf", "octet-stream")
 _GONE = (404, 410)
 _RETRY_WAITS = (5, 20)
 _ILLEGAL_XLSX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -76,6 +77,10 @@ _MIN_ENG_CONF = 40
 
 class _ShortBody(requests.RequestException):
     """A 200 whose body stopped before its Content-Length."""
+
+
+class _NotAFile(Exception):
+    """A file link that answered with a web page."""
 
 
 def _text(el) -> str:
@@ -255,11 +260,12 @@ class FOPCrawler:
         r.encoding = "utf-8"
         return BeautifulSoup(r.text, PARSER)
 
-    def _stamp(self, url: str) -> Tuple[str, str]:
-        """(file size, basis) for a file, from a one-byte ranged GET; once per URL."""
+    def _stamp(self, url: str) -> Tuple[str, str, str]:
+        """(file size, Last-Modified, basis) for a file, from a one-byte ranged
+        GET; once per URL. A web page answering raises _NotAFile."""
         if url in self._stamps:
             return self._stamps[url]
-        out = ("", "url|title (WEAK)")
+        out = ("", "", "url|title (WEAK)")
         if self.fetch_stamps:
             r = self._request("GET", url, headers={"Range": "bytes=0-0"})
             ctype = (r.headers.get("Content-Type") or "").lower()
@@ -267,8 +273,11 @@ class FOPCrawler:
                 length = (r.headers.get("Content-Range") or "").rpartition("/")[2].strip()
             else:
                 length = (r.headers.get("Content-Length") or "").strip()
-            if r.status_code in (200, 206) and any(c in ctype for c in _FILE_CTYPES) and length.isdigit():
-                out = (length, "url|title|length")
+            if r.status_code in (200, 206) and "html" in ctype:
+                raise _NotAFile(url)
+            if r.status_code in (200, 206) and length.isdigit():
+                out = (length, (r.headers.get("Last-Modified") or "").strip(),
+                       "url|title|length|last-modified")
             elif r.status_code in _GONE:
                 self._warn("size of %s: HTTP %d -- weak hash" % (url, r.status_code))
             else:
@@ -279,7 +288,7 @@ class FOPCrawler:
         return out
 
     def _cache_path(self, fp: str) -> pathlib.Path:
-        # The fingerprint moves with the url, title or file size, which is when
+        # The fingerprint moves with the url, title or file stamp, which is when
         # the text needs reading again.
         return self.text_cache_dir / ("%s.json" % hashlib.sha1(fp.encode("utf-8")).hexdigest())
 
@@ -330,17 +339,28 @@ class FOPCrawler:
         return out
 
     def _doc(self, title: str, href: str, section: str, urdu: str = "",
-             **meta) -> RegulatoryDocument:
+             **meta) -> Optional[RegulatoryDocument]:
         if href:
-            length, basis = self._stamp(href)
-            key = "%s|%s|%s" % (href, title, length)
+            try:
+                length, modified, basis = self._stamp(href)
+            except _NotAFile:
+                self._warn("coverage gap: %s answers with a web page, not a file -- row left out" % href)
+                return None
+            key = "%s|%s|%s|%s" % (href, title, length, modified)
+            if modified:
+                # The shape dynamic_crawler/fingerprint.version_token writes.
+                meta["version_token"] = "%s|%s" % (modified, length)
         else:
             length, basis = "", "title (no file)"
             key = "|%s" % title
         if urdu:
-            ulen, _ = self._stamp(urdu)
-            key += "|urdu:%s|%s" % (urdu, ulen)
-            basis += "|urdu url|urdu length"
+            try:
+                ulen, umod, _ = self._stamp(urdu)
+                key += "|urdu:%s|%s|%s" % (urdu, ulen, umod)
+                basis += "|urdu url|urdu length|urdu last-modified"
+            except _NotAFile:
+                self._warn("Urdu link %s answers with a web page -- left off the row" % urdu)
+                urdu = ""
         text_meta = {}
         if href and self.extract_text:
             text, origin, info = self._text_for(href, length, content_key(key))
@@ -415,16 +435,20 @@ class FOPCrawler:
         t0 = time.time()
         self._warnings, self._stamps, self._texts, self._sent = [], {}, {}, 0
         page = self._soup(self.seed_url)
-        docs = self._items(self._content(page, self.seed_url), self.seed_url, LABEL, 0)
+        found = self._items(self._content(page, self.seed_url), self.seed_url, LABEL, 0)
+        docs = [d for d in found if d is not None]
         # Any count is a reading of the site; a short one is the orchestrator's
-        # completeness gate to judge. Zero rows is a broken read.
-        if not docs:
+        # completeness gate to judge. Zero rows is a broken read; rows left out
+        # with a coverage gap are not.
+        if not found:
             raise RuntimeError("FOP: no rows on %s -- the page changed shape" % self.seed_url)
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": self.seed_url, "links": len(docs), "unread": 0,
                     "blocked_pages": 0, "weak_hashes": weak,
                     "requests": self._sent, "warnings": list(self._warnings)},
+            # CompositeCrawler forwards gap warnings to the gate only from this key.
+            "coverage_gaps": [w for w in self._warnings if "coverage gap" in w.lower()],
             "by_source": {self.source_system: len(docs)},
             "source": self.seed_url,
         }

@@ -36,9 +36,9 @@ Identity: the number every file name starts with (188279_whatsapp-image...),
 extra_meta["kda_file_id"]; see config/sources/kda.yml.
 
 Hash: url|title|Last-Modified|Content-Length from a HEAD on the file (the IIS
-file server sends both); a failed HEAD falls back to url|title and says so in
-extra_meta["hash_basis"]. Pattern copied from crawler/cbk_ke_crawler.py, not
-imported.
+file server sends both). A file that answers 404 keeps a weak url|title hash,
+said in extra_meta["hash_basis"]; any other failed HEAD stops the run. Pattern
+copied from crawler/cbk_ke_crawler.py, not imported.
 
 All requests go through utils.pacer: a block or a repeated throttle stops the
 run instead of reporting a partial listing.
@@ -85,9 +85,14 @@ LISTINGS: Dict[str, Tuple[str, str]] = {
 }
 
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff"}
-_FILE_CTYPES = ("image/", "pdf", "officedocument", "msword", "octet-stream")
 _FILE_ID = re.compile(r"^(\d+)_")
 _DATE_FMT = "%d-%b-%Y"          # 14-Nov-2025
+_GONE = (404, 410)
+_RETRY_WAITS = (5, 20)            # seconds before the 2nd and 3rd attempt
+
+
+class _NotAFile(Exception):
+    """A file link that answered with a web page."""
 
 
 def _text(el) -> str:
@@ -143,18 +148,30 @@ class KDACrawler:
 
     # ------------------------------------------------------------------ #
     def _request(self, method: str, url: str, **kw) -> requests.Response:
-        """One paced request; one retry if the site asks us to slow down."""
-        for attempt in (1, 2):
+        """One paced request, retried on network errors, 5xx and throttling."""
+        for attempt, wait in enumerate((0,) + _RETRY_WAITS):
+            if wait:
+                time.sleep(wait)
+            last = attempt == len(_RETRY_WAITS)
             wait_turn(url)
             self._sent += 1
-            r = self.session.request(method, url, timeout=self.timeout,
-                                     allow_redirects=True, **kw)
+            try:
+                r = self.session.request(method, url, timeout=self.timeout,
+                                         allow_redirects=True, **kw)
+            except requests.RequestException as e:
+                if last:
+                    raise
+                self._warnings.append("%s %s: %s, retrying" % (method, url, type(e).__name__))
+                continue
+            if r.status_code >= 500 and not last:
+                self._warnings.append("%s %s: HTTP %d, retrying" % (method, url, r.status_code))
+                continue
             body = r.text[:3000] if method != "HEAD" else ""
             try:
                 check_response(url, r.status_code, r.headers, "", body)
                 return r
             except SiteThrottled:
-                if attempt == 2:
+                if last:
                     raise
         return r
 
@@ -190,22 +207,25 @@ class KDACrawler:
         return page, url
 
     def _stamp(self, url: str) -> Tuple[str, str]:
-        """(hash key, basis) for a file, from its HEAD."""
-        if self.fetch_stamps:
-            try:
-                r = self._request("HEAD", url)
-                ctype = (r.headers.get("Content-Type") or "").lower()
-                lastmod = (r.headers.get("Last-Modified") or "").strip()
-                length = (r.headers.get("Content-Length") or "").strip()
-                if r.status_code == 200 and any(c in ctype for c in _FILE_CTYPES) \
-                        and (lastmod or length):
-                    return "%s|%s" % (lastmod, length), "url|title|last-modified|length"
-                self._warnings.append("HEAD %s: HTTP %d, %r -- weak hash"
-                                      % (url, r.status_code, ctype))
-            except requests.RequestException as e:
-                self._warnings.append("HEAD %s failed (%s) -- weak hash"
-                                      % (url, type(e).__name__))
-        return "", "url|title (WEAK)"
+        """(hash key, basis) for a file, from its HEAD. Any file type is stamped; a
+        web page answering raises _NotAFile; a HEAD that fails after its retries
+        stops the run rather than move the hash."""
+        if not self.fetch_stamps:
+            return "", "url|title (WEAK)"
+        r = self._request("HEAD", url)
+        ctype = (r.headers.get("Content-Type") or "").lower()
+        lastmod = (r.headers.get("Last-Modified") or "").strip()
+        length = (r.headers.get("Content-Length") or "").strip()
+        if r.status_code == 200 and "html" in ctype:
+            raise _NotAFile(url)
+        if r.status_code == 200 and (lastmod or length):
+            return "%s|%s" % (lastmod, length), "url|title|last-modified|length"
+        if r.status_code in _GONE:
+            self._warnings.append("HEAD %s: HTTP %d -- weak hash" % (url, r.status_code))
+            return "", "url|title (WEAK)"
+        raise RuntimeError(
+            "KDA HEAD %s: HTTP %d, %r -- refusing a weak hash that would move on "
+            "the next good run" % (url, r.status_code, ctype))
 
     def _rows(self, page: BeautifulSoup, url: str) -> List[RegulatoryDocument]:
         grid = page.select_one(_GRID)
@@ -216,6 +236,7 @@ class KDACrawler:
             cells = tr.find_all("td")
             if len(cells) < 3:
                 continue                     # the header row is <th>
+            self._read += 1
             raw_date, title = _text(cells[0]), _text(cells[1])
             a = cells[2].find("a", href=True)
             if a is None:
@@ -239,7 +260,11 @@ class KDACrawler:
                 title = fname
                 self._warnings.append("row with no description, titled by file: %s" % fname)
             ext = _ext(href)
-            key, basis = self._stamp(href)
+            try:
+                key, basis = self._stamp(href)
+            except _NotAFile:
+                self._warnings.append("coverage gap: %s answers with a web page, not a file -- row left out" % href)
+                continue
             docs.append(RegulatoryDocument(
                 regulator=self.regulator,
                 source_system=self.source_system,
@@ -284,12 +309,13 @@ class KDACrawler:
     # ------------------------------------------------------------------ #
     def fetch_documents(self, limit: Optional[int] = None) -> List[RegulatoryDocument]:
         t0 = time.time()
-        self._warnings, self._sent = [], 0
+        self._warnings, self._sent, self._read = [], 0, 0
         page, url = self._filtered_page()
         docs = self._rows(page, url)
         # Any count is a reading of the site; a short one is the orchestrator's
-        # completeness gate to judge. Zero rows under a present grid is a broken read.
-        if not docs:
+        # completeness gate to judge. Zero rows under a present grid is a broken
+        # read; rows left out with a coverage gap are not.
+        if not self._read:
             raise RuntimeError("KDA %s: no rows in %s on %s -- the page changed shape"
                                % (self.listing, _GRID, url))
         docs = self._one_per_id(docs)
@@ -298,6 +324,8 @@ class KDACrawler:
             "run": {"seed": self.seed_url, "filter": self.radio, "links": len(docs),
                     "unread": 0, "blocked_pages": 0, "weak_hashes": weak,
                     "requests": self._sent, "warnings": list(self._warnings)},
+            # CompositeCrawler forwards gap warnings to the gate only from this key.
+            "coverage_gaps": [w for w in self._warnings if "coverage gap" in w.lower()],
             "by_source": {self.source_system: len(docs)},
             "source": self.seed_url,
         }

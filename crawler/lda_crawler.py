@@ -334,10 +334,14 @@ class LDACrawler:
         except OSError as e:
             self._warn("could not cache text of %s (%s)" % (url, e))
 
-    def _doc(self, title: str, filename: str) -> RegulatoryDocument:
+    def _doc(self, title: str, filename: str) -> Optional[RegulatoryDocument]:
         url = FILE_BASE + quote(filename)
         r = self._request(url)
         text_meta: dict = {}
+        if r.status_code == 200 and "html" in (r.headers.get("Content-Type") or "").lower():
+            # Hashing an error page would read as a change; the row is left out instead.
+            self._warn("coverage gap: %s answers with a web page, not a file -- row left out" % url)
+            return None
         if r.status_code in _GONE:
             self._warn("GET %s: HTTP %d -- weak hash, no text" % (url, r.status_code))
             sha, basis = "", "url|title (WEAK)"
@@ -393,12 +397,14 @@ class LDACrawler:
         if not rows:
             raise RuntimeError("LDA: no rows kept of %d in the Downloads chunk -- the "
                                "page's code changed" % total)
-        docs = [self._doc(t, f) for t, f in rows]
+        docs = [d for d in (self._doc(t, f) for t, f in rows) if d is not None]
         weak = sum(1 for d in docs if "WEAK" in d.extra_meta["hash_basis"])
         self.last_result = {
             "run": {"seed": SEED, "links": len(docs), "unread": 0, "blocked_pages": 0,
                     "weak_hashes": weak, "requests": self._sent,
                     "listed": total, "warnings": list(self._warnings)},
+            # CompositeCrawler forwards gap warnings to the gate only from this key.
+            "coverage_gaps": [w for w in self._warnings if "coverage gap" in w.lower()],
             "by_source": {self.source_system: len(docs)},
             "source": SEED,
         }

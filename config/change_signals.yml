@@ -2532,7 +2532,8 @@ sources:
 #                     but 182 of the 190 rows have no file
 #   JSON listing      none: both tables are in the page HTML
 #   stored-inventory  a sweep of stored files cannot see a new row
-# Each row's hash is url|title|date|Content-Length, or title|date without a file.
+# Each row's hash is url|title|date|Content-Length|Last-Modified, or title|date
+# without a file.
 # Slot disabled; source_system and identity must match config/sources/kmc.yml.
   - regulator: "Karachi Metropolitan Corporation (KMC)"
     source_system: "Laws, Acts & Ordinance"
@@ -2555,7 +2556,8 @@ sources:
 #   JSON listing      none: server-rendered ASP.NET
 #   stored-inventory  HEAD answers HTTP 500; a sweep of stored files cannot
 #                     see a new item or a revision under a new file name
-# Each row's hash is url|title|file size (plus the Urdu url and size).
+# Each row's hash is url|title|file size|Last-Modified (plus the Urdu url,
+# size and Last-Modified).
 # Slot disabled; source_system and identity must match config/sources/fop.yml.
   - regulator: "Federal Ombudsman of Pakistan (FOP)"
     source_system: "Legal Framework"
