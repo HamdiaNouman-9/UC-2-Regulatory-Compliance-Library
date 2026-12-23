@@ -1,0 +1,81 @@
+# Ministry of Law and Justice (MOLJ) -- Pakistan (federal)
+#
+# Pakistan Code (pakistancode.gov.pk), the ministry's database of federal laws.
+# The scope sheet names three laws where the regulator goes, all on this one
+# site. They are one publisher, one crawler and one regulator, with each sheet
+# row its own source and folder (the Justice Canada precedent):
+#
+#   MOLJ
+#     |- Federal Laws/
+#          Financial Institutions (Recovery of Finances) Ordinance, 2001/   1   ("FIRO - Ordinance")
+#          Stamp Act, 1899/                                                 1   ("Stamp - Act")
+#          Labour Laws/                                                    37   ("FLL - Laws, Act")
+#                                                              (measured 2026-12-23)
+#
+# Labour Laws is the site's category exactly as listed, including entries that
+# are not labour law (seven cotton Acts, the Railways Act 1890, the Cost and
+# Management Accountants Act 1966, the Professions Tax Limitation Act 1941, the
+# SMEDA Ordinance 2002) and the repealed Apprenticeship Ordinance 1962, whose
+# title keeps the site's repeal note: the category is what is monitored, so a
+# law the site adds or drops moves with it. The category's counter says 41;
+# its page lists 37 and no listing variant shows more.
+#
+# One row per law: title, Act number (reference_no) and promulgation date
+# (published_date) from the listing; the law page's one consolidated PDF as
+# document_url. Every PDF has a text layer; text goes in extra_meta.content_text,
+# cached by row fingerprint under output/.cache/molj_text. The Motor Vehicles
+# (Drivers) Ordinance, 1942 PDF answers 404 on the site: its row is kept with no
+# text and a weak hash.
+#
+# Access (2026-12-23): robots.txt only disallows /pdffiles/ for googlebot; no
+# challenge. Default pace. Every HEAD answers HTTP 500, so size and
+# Last-Modified come from a one-byte ranged GET. 78 requests per run with the
+# text cached.
+#
+# Hash: pdf url|title|file size|Last-Modified. An amended law is re-issued
+# under the same file name (Stamp Act 2016-2026, FIRO through its 2026-09-08
+# re-issue), so the size and Last-Modified move and the row reads as modified.
+# Last-Modified is real: identical across reads, 2019-2026 across the files.
+# Page text is never hashed: every page carries live visitor counters.
+#
+# IDENTITY -- the default (document_url, doc_path, title): the PDF file name
+# is stable for the life of a law.
+
+regulator: "Ministry of Law and Justice (MOLJ)"
+owner: Fakih
+
+sources:
+
+  # The titles filter is the site's exact listing text; a renamed or removed
+  # law stops the run instead of reading as withdrawn.
+  - name: "Financial Institutions (Recovery of Finances) Ordinance, 2001"
+    mode: custom
+    crawler_class: "crawler.molj_crawler.MOLJCrawler"
+    init_kwargs:
+      regulator: "Ministry of Law and Justice (MOLJ)"
+      source_system: "Federal Laws"
+      folder: "Financial Institutions (Recovery of Finances) Ordinance, 2001"
+      listing_url: "LGu0xAD?alp=F&page=1&action=inactive"
+      titles: ["Financial Institutions (Recovery of Finances) Ordinance, 2001"]
+
+  - name: "Stamp Act, 1899"
+    mode: custom
+    crawler_class: "crawler.molj_crawler.MOLJCrawler"
+    init_kwargs:
+      regulator: "Ministry of Law and Justice (MOLJ)"
+      source_system: "Federal Laws"
+      folder: "Stamp Act, 1899"
+      listing_url: "LGu0xAD?alp=S&page=1&action=inactive"
+      titles: ["Stamp Act, 1899"]
+
+  # A floor, not the count: 37 measured, so a broken listing fails the run
+  # instead of reading as laws withdrawn.
+  - name: "Labour Laws"
+    mode: custom
+    crawler_class: "crawler.molj_crawler.MOLJCrawler"
+    init_kwargs:
+      regulator: "Ministry of Law and Justice (MOLJ)"
+      source_system: "Federal Laws"
+      folder: "Labour Laws"
+      listing_url: "LGu0xVD-apaUY2Fqa-bg%3D%3D&action=primary&catid=5"
+      min_rows: 30

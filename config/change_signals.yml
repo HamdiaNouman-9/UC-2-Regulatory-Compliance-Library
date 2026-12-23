@@ -2563,5 +2563,24 @@ sources:
     confirm: false
     identity: [doc_path, title]
 
+# MOLJ (PAKISTAN), added 2026-12-23. `crawl`: three listings (A-Z F, A-Z S, the
+# Labour Laws category), 39 law pages and one one-byte ranged GET per PDF -- 78
+# requests, a few minutes. A PDF is downloaded only when its row fingerprint is
+# not in output/.cache/molj_text. Measured against the cheaper signals:
+#   publisher stamp   none: pages send no Last-Modified or ETag and show no
+#                     amended date; "Promulgation Date" is the enactment date
+#                     and never moves
+#   JSON listing      none: server-rendered PHP
+#   stored-inventory  the PDFs carry a real Last-Modified + size (ranged GET;
+#                     HEAD answers 500), but a law added to or dropped from
+#                     the category shows only on the listing
+# Each row's hash is pdf url|title|file size|Last-Modified. Pages carry live
+# visitor counters, so page text is never hashed.
+# Slot disabled; source_system must match config/sources/molj.yml.
+  - regulator: "Ministry of Law and Justice (MOLJ)"
+    source_system: "Federal Laws"
+    signal: crawl
+    confirm: false
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

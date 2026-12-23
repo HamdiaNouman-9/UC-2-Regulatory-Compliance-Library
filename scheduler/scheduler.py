@@ -354,6 +354,7 @@ from jobs.monitor_jobs import (monitor_bahrain_bourse, monitor_cbb,  # noqa: E40
                                monitor_lda,
                                monitor_kmc,
                                monitor_fop,
+                               monitor_molj,
                                monitor_cfpb, monitor_dfa, monitor_dfpi, monitor_fdic,
                                monitor_fema, monitor_ffiec, monitor_fincen, monitor_frrs,
                                monitor_hhs, monitor_ncua, monitor_occ,
@@ -418,6 +419,8 @@ DIRECT_JOB_MAPPING = {
     "monitor_kmc": monitor_kmc,
     # Pakistan (FOP), onboarded 2026-12-22. Ships DISABLED in config/scheduler.yml.
     "monitor_fop": monitor_fop,
+    # Pakistan (MOLJ), onboarded 2026-12-23. Ships DISABLED in config/scheduler.yml.
+    "monitor_molj": monitor_molj,
     # United States, onboarded 2026-09/10 (feature/usa-regulators). All
     # ship DISABLED in config/scheduler.yml until their workbooks are promoted.
     "monitor_cfpb": monitor_cfpb,
@@ -505,6 +508,7 @@ API_JOB_MAPPING = {
     "monitor_lda": lambda: trigger_monitor_via_api("monitor_lda"),
     "monitor_kmc": lambda: trigger_monitor_via_api("monitor_kmc"),
     "monitor_fop": lambda: trigger_monitor_via_api("monitor_fop"),
+    "monitor_molj": lambda: trigger_monitor_via_api("monitor_molj"),
     "monitor_cfpb": lambda: trigger_monitor_via_api("monitor_cfpb"),
     "monitor_dfa": lambda: trigger_monitor_via_api("monitor_dfa"),
     "monitor_dfpi": lambda: trigger_monitor_via_api("monitor_dfpi"),

@@ -330,6 +330,10 @@ CRAWL_AS_SIGNAL = {
     # FOP (Pakistan) joined 2026-12-22 -- three page GETs and a ranged GET per
     # file (HEAD answers 500); a download only for files not in the text cache.
     "Federal Ombudsman of Pakistan (FOP)": ("fop", False),
+    # MOLJ (Pakistan) joined 2026-12-23 -- three listings, a GET per law page and
+    # a ranged GET per PDF (HEAD answers 500); a download only for PDFs not in
+    # the text cache.
+    "Ministry of Law and Justice (MOLJ)": ("molj", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1373,6 +1377,19 @@ def _monitor_fop_impl() -> dict:
     rep = _crawl_into_db("fop", False)
     logger.info("Federal Ombudsman of Pakistan (FOP): %s", rep)
     return {"Federal Ombudsman of Pakistan (FOP)": rep}
+
+
+def monitor_molj() -> dict:
+    """WEEKLY, AND OFF. Ministry of Law and Justice: FIRO, the Stamp Act and the
+    Labour Laws category from Pakistan Code; the crawl is the signal. Leave the
+    slot disabled until output/workbooks/molj.xlsx is promoted."""
+    return _run_exclusive("monitor_molj", _monitor_molj_impl)
+
+
+def _monitor_molj_impl() -> dict:
+    rep = _crawl_into_db("molj", False)
+    logger.info("Ministry of Law and Justice (MOLJ): %s", rep)
+    return {"Ministry of Law and Justice (MOLJ)": rep}
 
 
 def monitor_edb() -> dict:
