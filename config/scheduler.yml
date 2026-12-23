@@ -395,6 +395,19 @@ jobs:
       hour: 17
       minute: 0
 
+  # BMP (PAKISTAN) — 5 plain requests (one page, a ranged GET per file); a
+  # file is downloaded and OCR'd only when its text is not cached. Needs
+  # tesseract with the eng traineddata. Saturday 19:00: between monitor_cfpb
+  # (18:00) and monitor_fincen (21:00).
+  # DISABLED until output/workbooks/bmp.xlsx is promoted.
+  monitor_bmp:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 19
+      minute: 0
+
   # FOP (PAKISTAN) — 21 plain requests (three pages, a ranged GET per file);
   # a file is downloaded and OCR'd only when its text is not cached. Needs
   # tesseract with the eng and urd traineddata; no desktop session.

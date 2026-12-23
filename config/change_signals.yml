@@ -2582,5 +2582,22 @@ sources:
     signal: crawl
     confirm: false
 
+# BMP (PAKISTAN), added 2026-12-23. `crawl`: one page and one one-byte ranged
+# GET per file -- 5 requests. A file is downloaded and OCR'd only when its row
+# fingerprint is not in output/.cache/bmp_text. Measured against the cheaper
+# signals:
+#   publisher stamp   none: the page sends no Last-Modified or ETag and the
+#                     list carries no dates
+#   JSON listing      none: server-rendered ASP.NET
+#   stored-inventory  the files carry a real Last-Modified + size, but a link
+#                     added to or dropped from the list shows only on the page
+# Each row's hash is file url|title|file size|Last-Modified.
+# Slot disabled; source_system must match config/sources/bmp.yml.
+  - regulator: "Banking Mohtasib of Pakistan (BMP)"
+    source_system: "Rules & Regulations"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

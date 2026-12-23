@@ -1,0 +1,56 @@
+# Banking Mohtasib of Pakistan (BMP) -- Pakistan (federal)
+#
+# Scope: "Rules & Regulations" -- no menu item has that name; it is the bold
+# "BMP Rules & Regulations" list at the foot of the "Aim, Mission Statement &
+# Core Values" page (BMP menu, WebPages.aspx?pageid=6):
+#
+#   BMP
+#     |- Rules & Regulations/   4 rows   (measured 2026-12-23)
+#          Staff Service Regulations
+#          Recruitment Policy
+#          Promotion Policy
+#          Regulations for Investigation & Disposal
+#
+# The fourth link serves a file byte-identical to the first (the Staff Service
+# Regulations 2025; Wayback holds the same file under both names since
+# 2026-01). The row is kept as the site lists it: when the site puts the
+# right file up, the row reads as modified.
+#
+# NOT crawled: the Legal Framework pages (FOIRA 2013, BCO 1962 Part IVA),
+# reports, newsletters, press releases and the sidebar files on every page.
+#
+# Text: all four files are image scans; the shared extractor OCRs them in
+# English into extra_meta.content_text, cached by row fingerprint under
+# output/.cache/bmp_text.
+#
+# Access (2026-12-23): robots.txt 404 (no rules); ASP.NET on IIS, no
+# challenge. Default pace. The pageid URL answers a 302 to a fixed enc_ token.
+# 5 requests per run with the text cached.
+#
+# Hash: file url|title|file size|Last-Modified (one-byte ranged GET). The page
+# and the list carry no dates.
+#
+# The list is read at whatever length it has: a link the site removes reads
+# as disappeared and one it adds as new. The run stops only on a broken read
+# (heading gone, no links under it, or a page cut off before the sidebar).
+
+regulator: "Banking Mohtasib of Pakistan (BMP)"
+owner: Fakih
+
+sources:
+
+  # IDENTITY -- (doc_path, title). document_url is left out because the file
+  # names carry the year (Staff_Service_Regulations_2025.pdf,
+  # I-D-of-Complaints-2025.pdf): a revision, or the right file for the fourth
+  # link, is likely to come under a new name and should read as modified, not
+  # as a new row with the old one disappeared. Titles are distinct. A title
+  # edited on the site reads as a new row and the old one as disappeared.
+  - name: "Rules & Regulations"
+    mode: custom
+    crawler_class: "crawler.bmp_crawler.BMPCrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Banking Mohtasib of Pakistan (BMP)"
+      source_system: "Rules & Regulations"
+      page_url: "https://www.bankingmohtasib.gov.pk/website/WebPages.aspx?pageid=6&lang=E"
+      heading: "BMP Rules & Regulations"

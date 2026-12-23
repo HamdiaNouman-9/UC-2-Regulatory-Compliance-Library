@@ -1423,6 +1423,8 @@ _MONITOR_JOBS = {
     "monitor_fop",
     # MOLJ Pakistan, 2026-12-23 (feature/pakistan-regulators-fakih).
     "monitor_molj",
+    # BMP Pakistan, 2026-12-23 (feature/pakistan-regulators-fakih).
+    "monitor_bmp",
     # United States (feature/usa-regulators).
     "monitor_cfpb",
     "monitor_dfa",
@@ -1729,6 +1731,7 @@ REGULATOR_REGISTRY: Dict[str, Dict[str, Any]] = {
     "KMC":  {"job": "monitor_kmc",  "display": "Karachi Metropolitan Corporation (KMC)", "status": "active"},
     "FOP":  {"job": "monitor_fop",  "display": "Federal Ombudsman of Pakistan (FOP)", "status": "active"},
     "MOLJ": {"job": "monitor_molj", "display": "Ministry of Law and Justice (MOLJ)", "status": "active"},
+    "BMP":  {"job": "monitor_bmp",  "display": "Banking Mohtasib of Pakistan (BMP)", "status": "active"},
     "CFPB": {"job": "monitor_cfpb", "display": "Consumer Financial Protection Bureau (CFPB)", "status": "active"},
     "DFA": {"job": "monitor_dfa", "display": "Dodd-Frank Wall Street Reform and Consumer Protection Act", "status": "active"},
     "DFPI": {"job": "monitor_dfpi", "display": "Department of Financial Protection and Innovation (DFPI)", "status": "active"},
