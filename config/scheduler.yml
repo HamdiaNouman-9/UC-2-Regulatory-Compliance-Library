@@ -435,6 +435,20 @@ jobs:
       hour: 11
       minute: 0
 
+  # NACTA (PAKISTAN) — 47 plain requests (per section the home page, its
+  # dropdown's pages and a ranged GET per file). A file is downloaded and
+  # OCR'd only when its text is not cached; the first run reads 34 files
+  # (largest 76 MB). Needs tesseract with the eng traineddata. Saturday
+  # 10:00: before monitor_peca (11:00).
+  # DISABLED until output/workbooks/nacta.xlsx is promoted.
+  monitor_nacta:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 10
+      minute: 0
+
   # FOP (PAKISTAN) — 21 plain requests (three pages, a ranged GET per file);
   # a file is downloaded and OCR'd only when its text is not cached. Needs
   # tesseract with the eng and urd traineddata; no desktop session.

@@ -1,0 +1,90 @@
+# National Counter Terrorism Authority (NACTA) -- Pakistan (federal)
+#
+# Scope: the brief's three sections of nacta.gov.pk, each a top-level menu
+# item whose dropdown is the master list (the Guidelines/SOPs category archive
+# holds no posts; everything is a page or file linked from the menu):
+#
+#   NACTA
+#     |- Laws & Policies/    National Narrative, the anti-terrorism laws list,
+#     |                      NAP 2014, Revised NAP 2021, National PVE Policy 2024
+#     |- Guidelines/SOPs/    UNSCR 1373 and 1267 guidelines; CFT: charity laws,
+#     |                      Acts, guidelines, APG/FUR reports, I.T. Ordinance;
+#     |                      Communication and Outreach Strategy 2022
+#     |- Publications/       Annual Reports, Newsletters, NACTA Watch
+#                                                          (measured 2026-12-24)
+#
+# Rows: a file in the menu is one row. Pages that only list files are one row
+# per file (`list_pages`), in a folder named after the page; pages that wrap
+# a single file stand for it (`file_pages`). Every other page is one row with
+# its own text. Folders below the section follow the menu's groups.
+#
+# Left out, deliberately: menu links to other sites (UNSC Sanctions on
+# mofa.gov.pk); files on other sites linked from NACTA pages (the NPO
+# Guidelines 2018 on secp.gov.pk, the safe charities database on pcp.org.pk)
+# are kept in the page row's content_links, not downloaded. Pages holding only
+# their title (FATF Guidelines, Loud Speaker Act) give no row. The Annual
+# Report 2022 card has no file.
+#
+# The menu's National PVE Policy 2024 link answers 404; the crawler takes the
+# site's other link to the same file name (the home page's Downloads list) and
+# warns. When NACTA fixes the menu link the warning stops; the row is the same.
+#
+# The Anti-Terrorism Act and AMLA appear twice (Laws & Policies and CFT >
+# Acts), as different files; PECA 2016 here is a copy of na.gov.pk's file,
+# also onboarded under PECA. Each is a row where NACTA lists it.
+#
+# Access (2026-12-24): robots.txt disallows /wp-admin/ only; no Crawl-delay,
+# no challenge, valid certificate. Default pace.
+#
+# Hash: file url|title|file size|Last-Modified (one-byte ranged GET; all 27
+# files answer 206 with Last-Modified). Page rows: url|title|sha256 of the
+# page text|stamps of the page's files. Pages send no Last-Modified.
+#
+# IDENTITY -- (doc_path, title), as PLAT: document_url is left out so a file
+# re-uploaded under a new name reads as modified, not as a new row with the
+# old one disappeared. Titles are the site's menu or link text.
+#
+# The run stops only when the home page does not answer or a section is
+# missing from the menu. A page that fails, a list page with no files, or two
+# rows at one path is a coverage gap.
+
+regulator: "National Counter Terrorism Authority (NACTA)"
+owner: Fakih
+
+sources:
+
+  - name: "Laws & Policies"
+    mode: custom
+    crawler_class: "crawler.nacta_crawler.NACTACrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "National Counter Terrorism Authority (NACTA)"
+      source_system: "Laws & Policies"
+      menu_label: "Laws & Policies"
+      list_pages:
+        - "/laws-policies/anti-terrorism-laws-in-pakistan/"
+
+  - name: "Guidelines/SOPs"
+    mode: custom
+    crawler_class: "crawler.nacta_crawler.NACTACrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "National Counter Terrorism Authority (NACTA)"
+      source_system: "Guidelines/SOPs"
+      menu_label: "Guidelines/SOPs"
+      file_pages:
+        - "/guidelines-sops/ct/united-nations-security-council-resolution-1373/"
+        - "/guidelines-sops/ct/pakistan-1267-guidelines/"
+
+  - name: "Publications"
+    mode: custom
+    crawler_class: "crawler.nacta_crawler.NACTACrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "National Counter Terrorism Authority (NACTA)"
+      source_system: "Publications"
+      menu_label: "Publications"
+      list_pages:
+        - "/publications/publicationsreports/"
+        - "/publications/newsletter/"
+        - "/publications/nacta-watch/"

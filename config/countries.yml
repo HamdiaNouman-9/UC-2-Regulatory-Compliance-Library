@@ -198,3 +198,6 @@ countries:
     # Onboarded 2026-12-24 with config/sources/peca.yml: the PECA Acts as the
     # National Assembly publishes them.
     - "Prevention of Electronic Crime (PECA)"
+    # Onboarded 2026-12-24 with config/sources/nacta.yml: Laws & Policies,
+    # Guidelines/SOPs and Publications from the nacta.gov.pk menu.
+    - "National Counter Terrorism Authority (NACTA)"

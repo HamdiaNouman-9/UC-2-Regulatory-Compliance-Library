@@ -1429,6 +1429,8 @@ _MONITOR_JOBS = {
     "monitor_plat",
     # PECA Pakistan, 2026-12-24 (feature/pakistan-regulators-fakih).
     "monitor_peca",
+    # NACTA Pakistan, 2026-12-24 (feature/pakistan-regulators-fakih).
+    "monitor_nacta",
     # United States (feature/usa-regulators).
     "monitor_cfpb",
     "monitor_dfa",
@@ -1738,6 +1740,7 @@ REGULATOR_REGISTRY: Dict[str, Dict[str, Any]] = {
     "BMP":  {"job": "monitor_bmp",  "display": "Banking Mohtasib of Pakistan (BMP)", "status": "active"},
     "PLAT": {"job": "monitor_plat", "display": "Provincial Labour Appellate Tribunals (PLAT)", "status": "active"},
     "PECA": {"job": "monitor_peca", "display": "Prevention of Electronic Crime (PECA)", "status": "active"},
+    "NACTA": {"job": "monitor_nacta", "display": "National Counter Terrorism Authority (NACTA)", "status": "active"},
     "CFPB": {"job": "monitor_cfpb", "display": "Consumer Financial Protection Bureau (CFPB)", "status": "active"},
     "DFA": {"job": "monitor_dfa", "display": "Dodd-Frank Wall Street Reform and Consumer Protection Act", "status": "active"},
     "DFPI": {"job": "monitor_dfpi", "display": "Department of Financial Protection and Innovation (DFPI)", "status": "active"},

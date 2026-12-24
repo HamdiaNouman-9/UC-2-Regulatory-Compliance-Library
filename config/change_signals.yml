@@ -2660,5 +2660,35 @@ sources:
     confirm: false
     identity: [doc_path, title]
 
+# NACTA (PAKISTAN), added 2026-12-24. `crawl`: per section the home page (its
+# menu is the master list), each page in the dropdown and a one-byte ranged
+# GET per file -- 47 requests for the three sections. A file is downloaded and
+# OCR'd only when its row fingerprint is not in output/.cache/nacta_text.
+# Measured against the cheaper signals:
+#   publisher stamp   files send Last-Modified (used in the hash); pages send
+#                     none
+#   JSON listing      the WordPress REST API gives each page's modified_gmt,
+#                     but not the menu (a new menu item or file would be missed)
+#   stored-inventory  a file stamp shows a re-upload, but not the menu
+#                     dropping or adding an item
+# File rows hash url|title|file size|Last-Modified; page rows url|title|
+# sha256 of the page text|their files' stamps.
+# Slot disabled; source_system and identity must match config/sources/nacta.yml.
+  - regulator: "National Counter Terrorism Authority (NACTA)"
+    source_system: "Laws & Policies"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+  - regulator: "National Counter Terrorism Authority (NACTA)"
+    source_system: "Guidelines/SOPs"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+  - regulator: "National Counter Terrorism Authority (NACTA)"
+    source_system: "Publications"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.
