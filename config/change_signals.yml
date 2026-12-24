@@ -2638,5 +2638,27 @@ sources:
     confirm: false
     identity: [doc_path, title]
 
+# PECA (PAKISTAN), added 2026-12-24. `crawl`: per Act one tenure page and one
+# one-byte ranged GET -- 4 requests, 10 s apart (na.gov.pk's Crawl-delay). A
+# file is downloaded and OCR'd only when its row fingerprint is not in
+# output/.cache/peca_text. Measured against the cheaper signals:
+#   publisher stamp   the tenure pages send no Last-Modified or ETag; only
+#                     the files do
+#   JSON listing      none: server-rendered pages
+#   stored-inventory  a file stamp shows a re-upload, but not the page
+#                     dropping the Act or linking another file
+# Each row's hash is file url|title|file size|Last-Modified.
+# Slot disabled; source_system and identity must match config/sources/peca.yml.
+  - regulator: "Prevention of Electronic Crime (PECA)"
+    source_system: "Acts of Parliament (2013 Assembly)"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+  - regulator: "Prevention of Electronic Crime (PECA)"
+    source_system: "Acts of Parliament (2024 Assembly)"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

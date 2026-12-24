@@ -195,3 +195,6 @@ countries:
     # Onboarded 2026-12-23 with config/sources/plat.yml: the four provincial
     # labour laws the Labour Appellate Tribunals are constituted under.
     - "Provincial Labour Appellate Tribunals (PLAT)"
+    # Onboarded 2026-12-24 with config/sources/peca.yml: the PECA Acts as the
+    # National Assembly publishes them.
+    - "Prevention of Electronic Crime (PECA)"

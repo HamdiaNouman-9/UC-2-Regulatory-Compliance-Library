@@ -1,0 +1,74 @@
+# Prevention of Electronic Crime (PECA) -- Pakistan (federal)
+#
+# Scope: the Prevention of Electronic Crimes Act and its amendment, as the
+# National Assembly publishes them. One row per Act:
+#
+#   PECA
+#     |- Acts of Parliament (2013 Assembly)/   Prevention of Electronic Crimes Act 2016 (Act XL of 2016)
+#     |- Acts of Parliament (2024 Assembly)/   Prevention of Electronic Crimes (Amendment) Act 2025 (Act II of 2025)
+#                                                          (measured 2026-12-24)
+#
+# The brief names na.gov.pk and "Rules". The site's "Law / Rules" page is the
+# Assembly's own staff rules; the rules made under PECA are published by the
+# Ministry of IT & Telecommunication, which is onboarded as its own regulator.
+#
+# na.gov.pk lists Acts on one page per assembly tenure (acts-tenure.php,
+# tenure_id 11 = 2013-2018, the default 21 = 2024-present), a table of Sr No.,
+# Date and Act Title with the file behind the title. Title and Act number come
+# from config, because the site's titles carry a typo ("Electonic") and odd
+# spacing ("Act ,2025"); the patterns tolerate both. A later amendment is a
+# new source here.
+#
+# One folder per tenure page, so a page that fails leaves only its own folder
+# unjudged; a shared folder would read the other page's Act as disappeared.
+#
+# Access (2026-12-24): robots.txt disallows only /manage/ and sets
+# Crawl-delay: 10, kept by min_interval. No challenge. The server sends the
+# wrong intermediate certificate; the crawler completes the chain from the
+# certificate's AIA address and verifies as usual.
+#
+# Hash: file url|title|file size|Last-Modified (one-byte ranged GET; both
+# files answer 206 with Last-Modified).
+#
+# IDENTITY -- (doc_path, title), as PLAT: document_url is left out so a file
+# re-uploaded under a new name reads as modified, not as a new row with the
+# old one disappeared.
+#
+# The run stops only when a page does not answer or has no links. A page that
+# no longer lists its Act leaves the row out with a coverage gap; two matching
+# links keep the first, with a coverage gap.
+
+regulator: "Prevention of Electronic Crime (PECA)"
+owner: Fakih
+
+sources:
+
+  # Acts of the 2013-2018 Assembly (tenure 11).
+  - name: "PECA 2016"
+    mode: custom
+    crawler_class: "crawler.peca_crawler.PECACrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Prevention of Electronic Crime (PECA)"
+      source_system: "Acts of Parliament (2013 Assembly)"
+      title: "Prevention of Electronic Crimes Act 2016"
+      reference_no: "XL of 2016"
+      page_url: "https://www.na.gov.pk/en/acts-tenure.php?tenure_id=11"
+      match: "\\bPrevention of Elec\\w*nic Crimes Act\\s*,?\\s*2016\\b"
+      date_header: "Date"
+      min_interval: 10
+
+  # Acts of the Assembly elected in 2024 (tenure 21, the site's default).
+  - name: "PECA Amendment 2025"
+    mode: custom
+    crawler_class: "crawler.peca_crawler.PECACrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Prevention of Electronic Crime (PECA)"
+      source_system: "Acts of Parliament (2024 Assembly)"
+      title: "Prevention of Electronic Crimes (Amendment) Act 2025"
+      reference_no: "II of 2025"
+      page_url: "https://www.na.gov.pk/en/acts-tenure.php?tenure_id=21"
+      match: "\\bPrevention of Elec\\w*nic Crimes \\(Amendment\\) Act\\s*,?\\s*2025\\b"
+      date_header: "Date"
+      min_interval: 10

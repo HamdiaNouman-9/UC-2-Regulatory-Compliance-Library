@@ -341,6 +341,9 @@ CRAWL_AS_SIGNAL = {
     # ranged GET (Sindh's file in full); a download only for files not in the
     # text cache.
     "Provincial Labour Appellate Tribunals (PLAT)": ("plat", False),
+    # PECA (Pakistan) joined 2026-12-24 -- per Act one page GET and a ranged
+    # GET; a download only for files not in the text cache.
+    "Prevention of Electronic Crime (PECA)": ("peca", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1423,6 +1426,19 @@ def _monitor_plat_impl() -> dict:
     rep = _crawl_into_db("plat", False)
     logger.info("Provincial Labour Appellate Tribunals (PLAT): %s", rep)
     return {"Provincial Labour Appellate Tribunals (PLAT)": rep}
+
+
+def monitor_peca() -> dict:
+    """WEEKLY, AND OFF. Prevention of Electronic Crime: the PECA Acts on the
+    National Assembly site; the crawl is the signal. Leave the slot disabled
+    until output/workbooks/peca.xlsx is promoted."""
+    return _run_exclusive("monitor_peca", _monitor_peca_impl)
+
+
+def _monitor_peca_impl() -> dict:
+    rep = _crawl_into_db("peca", False)
+    logger.info("Prevention of Electronic Crime (PECA): %s", rep)
+    return {"Prevention of Electronic Crime (PECA)": rep}
 
 
 def monitor_edb() -> dict:
