@@ -1,0 +1,112 @@
+# Provincial Labour Appellate Tribunals (PLAT) -- Pakistan (provincial)
+#
+# Scope: "the Labour Appellate Tribunal per region". No tribunal has a website
+# or publishes its own rules or decisions. Each is constituted and run under
+# its province's labour law, so the regulator is that law, one per province:
+#
+#   PLAT
+#     |- Punjab/               Punjab Labour Code 2026 (Act IX of 2026), s.304
+#     |- Sindh/                Sindh Industrial Relations Act 2013 (Act XXIX of 2013), s.48
+#     |- Khyber Pakhtunkhwa/   KP Industrial Relations Act 2010 (Act XVI of 2010)
+#     |- Balochistan/          Balochistan Industrial Relations Act 2022 (Act XIX of 2022), s.50
+#                                                          (measured 2026-12-23)
+#
+# The brief's site (legalpk.com) is a law firm's and holds none of this.
+# Punjab's Code repeals the Punjab IRA 2010 (s.435) and Balochistan's 2022 Act
+# repeals its 2010 Act (s.81), so the older Acts are not crawled. The Sindh
+# Labour Code 2024 is a draft only.
+#
+# One row per province. The title and Act number come from config, because
+# the four sites print them four ways (Sindh in capitals, Balochistan with the
+# Act number in the title); the site's text is matched, not copied. When a
+# province replaces its Act, the source's pattern and title are changed here
+# and the old row reads as disappeared.
+#
+# Text: Punjab and Sindh are image scans, KP and Balochistan have a text
+# layer; the shared extractor OCRs scans in English into
+# extra_meta.content_text, cached by row fingerprint under
+# output/.cache/plat_text.
+#
+# Access (2026-12-23): sindhlaws.gov.pk robots.txt disallows admin paths only;
+# pakp.gov.pk has none (404); pabalochistan.gov.pk allows all;
+# labour.punjab.gov.pk answers 403 for robots.txt, which RFC 9309 reads as no
+# rules. No challenge on any. Default pace. The Punjab law sites
+# (punjabcode.punjab.gov.pk and others) refuse connections from outside
+# Pakistan and are not used.
+#
+# Hash: file url|title|file size|Last-Modified (one-byte ranged GET). Sindh's
+# GazetteDownload.aspx ignores Range and sends no Last-Modified, and re-stamps
+# the PDF on every download (iTextSharp sets CreationDate, ModDate and /ID to
+# the time of the request), so its bytes never repeat. Its row is hashed on
+# the sha256 of the PDF's pages: each page's content stream and images, which
+# are identical across downloads (measured 2026-12-23).
+#
+# IDENTITY -- (doc_path, title), as BMP: document_url is left out so a file
+# re-uploaded under a new name (Punjab's "_compressed_0.pdf") reads as
+# modified, not as a new row with the old one disappeared. One row per source.
+#
+# The run stops only when a page does not answer or has no links. A page that
+# no longer lists its Act leaves the row out with a coverage gap; two matching
+# links keep the first, with a coverage gap.
+
+regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+owner: Fakih
+
+sources:
+
+  # Labour & Human Resource Department, Laws & Policies. The menu repeats the
+  # link under another url; links inside nav/header/footer are not read.
+  - name: "Punjab"
+    mode: custom
+    crawler_class: "crawler.plat_crawler.PLATCrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+      source_system: "Punjab"
+      title: "Punjab Labour Code 2026"
+      reference_no: "IX of 2026"
+      page_url: "https://labour.punjab.gov.pk/laws_and_policies"
+      match: "^Punjab Labour Code,? 2026$"
+
+  # Law Department's gazettes for the 2008-2013 assembly tenure: one table
+  # row per Act (S#, Type, Title, Date, Action), the file behind "View".
+  - name: "Sindh"
+    mode: custom
+    crawler_class: "crawler.plat_crawler.PLATCrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+      source_system: "Sindh"
+      title: "Sindh Industrial Relations Act 2013"
+      reference_no: "XXIX of 2013"
+      page_url: "https://sindhlaws.gov.pk/TenureGazettes.aspx?From=2008-04-05&To=2013-05-28&Label=2008+%u2013+2013"
+      match: "\\bSindh Industrial Relations Act,? 2013\\b"
+      date_header: "Date"
+
+  # Provincial Assembly's page for the Act.
+  - name: "Khyber Pakhtunkhwa"
+    mode: custom
+    crawler_class: "crawler.plat_crawler.PLATCrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+      source_system: "Khyber Pakhtunkhwa"
+      title: "Khyber Pakhtunkhwa Industrial Relations Act 2010"
+      reference_no: "XVI of 2010"
+      page_url: "https://www.pakp.gov.pk/act/the-khyber-pakhtunkhwa-industrial-relations-act-2010/"
+      match: "^Download ACT PDF Document$"
+
+  # Provincial Assembly's Acts table (Act No, Act Title, Passed on, Assented
+  # on, Type). The 2015 amendment listed there amends the repealed 2010 Act.
+  - name: "Balochistan"
+    mode: custom
+    crawler_class: "crawler.plat_crawler.PLATCrawler"
+    identity: [doc_path, title]
+    init_kwargs:
+      regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+      source_system: "Balochistan"
+      title: "Balochistan Industrial Relations Act 2022"
+      reference_no: "XIX of 2022"
+      page_url: "https://pabalochistan.gov.pk/acts"
+      match: "\\bIndustrial Relations Act No\\.?\\s*XIX of 2022\\b"
+      date_header: "Assented on"

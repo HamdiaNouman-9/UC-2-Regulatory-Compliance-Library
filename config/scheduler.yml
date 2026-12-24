@@ -408,6 +408,20 @@ jobs:
       hour: 19
       minute: 0
 
+  # PLAT (PAKISTAN) — 8 plain requests (per province one page and a ranged
+  # GET; Sindh's 3.2 MB file is read in full). A file is downloaded and OCR'd
+  # only when its text is not cached; the 42 MB Punjab scan takes about
+  # 10 min to OCR. Needs tesseract with the eng traineddata. Saturday 20:00:
+  # between monitor_bmp (19:00) and monitor_fdic (21:00).
+  # DISABLED until output/workbooks/plat.xlsx is promoted.
+  monitor_plat:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 20
+      minute: 0
+
   # FOP (PAKISTAN) — 21 plain requests (three pages, a ranged GET per file);
   # a file is downloaded and OCR'd only when its text is not cached. Needs
   # tesseract with the eng and urd traineddata; no desktop session.

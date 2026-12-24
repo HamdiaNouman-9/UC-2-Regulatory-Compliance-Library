@@ -2601,5 +2601,41 @@ sources:
     confirm: false
     identity: [doc_path, title]
 
+# PLAT (PAKISTAN), added 2026-12-23. `crawl`: per province one page and one
+# one-byte ranged GET -- 8 requests. Sindh's GazetteDownload.aspx ignores Range
+# and sends no Last-Modified, so its 3.2 MB file is read in full each run and
+# hashed on its pages' content (the server re-stamps the file's dates on every
+# download, so the bytes never repeat). A file is downloaded and OCR'd only when its row
+# fingerprint is not in output/.cache/plat_text. Measured against the cheaper
+# signals:
+#   publisher stamp   the four pages send no usable Last-Modified or ETag;
+#                     only the files do (not Sindh's)
+#   JSON listing      none: server-rendered pages
+#   stored-inventory  a file stamp shows a re-upload, but not the page
+#                     dropping the Act or linking another file
+# Each row's hash is file url|title|file size|Last-Modified (Sindh: url|title|
+# sha256 of the pages).
+# Slot disabled; source_system and identity must match config/sources/plat.yml.
+  - regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+    source_system: "Punjab"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+  - regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+    source_system: "Sindh"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+  - regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+    source_system: "Khyber Pakhtunkhwa"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+  - regulator: "Provincial Labour Appellate Tribunals (PLAT)"
+    source_system: "Balochistan"
+    signal: crawl
+    confirm: false
+    identity: [doc_path, title]
+
 # Not listed, deliberately:
 #   MOH x2  same shape as MOE; both forms are still approved=false.

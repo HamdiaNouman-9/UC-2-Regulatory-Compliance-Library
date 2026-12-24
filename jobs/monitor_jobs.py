@@ -337,6 +337,10 @@ CRAWL_AS_SIGNAL = {
     # BMP (Pakistan) joined 2026-12-23 -- one page GET and a ranged GET per
     # file; a download only for files not in the text cache.
     "Banking Mohtasib of Pakistan (BMP)": ("bmp", False),
+    # PLAT (Pakistan) joined 2026-12-23 -- per province one page GET and a
+    # ranged GET (Sindh's file in full); a download only for files not in the
+    # text cache.
+    "Provincial Labour Appellate Tribunals (PLAT)": ("plat", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1406,6 +1410,19 @@ def _monitor_bmp_impl() -> dict:
     rep = _crawl_into_db("bmp", False)
     logger.info("Banking Mohtasib of Pakistan (BMP): %s", rep)
     return {"Banking Mohtasib of Pakistan (BMP)": rep}
+
+
+def monitor_plat() -> dict:
+    """WEEKLY, AND OFF. Provincial Labour Appellate Tribunals: each province's
+    governing labour law; the crawl is the signal. Leave the slot disabled
+    until output/workbooks/plat.xlsx is promoted."""
+    return _run_exclusive("monitor_plat", _monitor_plat_impl)
+
+
+def _monitor_plat_impl() -> dict:
+    rep = _crawl_into_db("plat", False)
+    logger.info("Provincial Labour Appellate Tribunals (PLAT): %s", rep)
+    return {"Provincial Labour Appellate Tribunals (PLAT)": rep}
 
 
 def monitor_edb() -> dict:

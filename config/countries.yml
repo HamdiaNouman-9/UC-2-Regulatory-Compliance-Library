@@ -192,3 +192,6 @@ countries:
     - "Ministry of Law and Justice (MOLJ)"
     # Onboarded 2026-12-23 with config/sources/bmp.yml.
     - "Banking Mohtasib of Pakistan (BMP)"
+    # Onboarded 2026-12-23 with config/sources/plat.yml: the four provincial
+    # labour laws the Labour Appellate Tribunals are constituted under.
+    - "Provincial Labour Appellate Tribunals (PLAT)"
