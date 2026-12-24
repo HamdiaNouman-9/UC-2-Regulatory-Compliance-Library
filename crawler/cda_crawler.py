@@ -18,9 +18,6 @@ One row per PDF. Titles:
   - Public Notices: the listing label; when the listing cuts it ("..."), the
     full title from the notice's Details page (111 of 342), which is the same
     text uncut. Ten cut notices have no Details page and keep the cut label.
-    Each full title is kept under output/.cache/cda_titles by Details URL; if
-    that page later goes or names something else, the kept title is used so
-    the row's identity holds. With no kept title the cut label is used.
   - Ordinance: the link text before "Updated:"; the date after it is a
     revision date, so it goes in last_updated_date, not published_date.
 
@@ -39,8 +36,8 @@ out: every file reports the same 25 Aug 2025 07:29 (a bulk deploy), so a
 redeploy would mark every row modified.
 
 A Details page or file HEAD that fails for any reason but 404 is retried, then
-stops the crawl: keeping the cut title or a weak hash instead would change the
-row's identity or hash on the next good run (measured in export 5, 2026-12-21).
+stops the crawl: keeping the cut title or a weak hash instead would move the
+row's hash on the next good run (measured in export 5, 2026-12-21).
 
 The four Archive notices link to a bare /public/storage, not a file. They are
 kept as rows without a file, so the Archive tab is complete.
@@ -96,7 +93,6 @@ _ILLEGAL_XLSX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 #: crawler/cbi_crawler.py does. A cache under output/ (gitignored): delete it
 #: and the next run downloads every file again.
 _TEXT_CACHE = pathlib.Path(__file__).resolve().parents[1] / "output" / ".cache" / "cda_text"
-_TITLE_CACHE = _TEXT_CACHE.parent / "cda_titles"
 
 
 class _NotAFile(Exception):
@@ -232,8 +228,6 @@ class CDACrawler:
         extract_text: bool = True,
         #: Where text is cached by fingerprint; empty = output/.cache/cda_text.
         text_cache_dir: str = "",
-        #: Where full notice titles are kept by Details URL; empty = output/.cache/cda_titles.
-        title_cache_dir: str = "",
         timeout: float = 60.0,
     ):
         if listing not in LISTINGS:
@@ -246,7 +240,6 @@ class CDACrawler:
         self.fetch_stamps = fetch_stamps
         self.extract_text = extract_text
         self.text_cache_dir = pathlib.Path(text_cache_dir) if text_cache_dir else _TEXT_CACHE
-        self.title_cache_dir = pathlib.Path(title_cache_dir) if title_cache_dir else _TITLE_CACHE
         self.timeout = timeout
         self.session = requests.Session()
         self.session.headers["User-Agent"] = _UA
@@ -345,7 +338,11 @@ class CDACrawler:
                                         "info": info, "text": text}, ensure_ascii=False),
                             encoding="utf-8")
         except OSError as e:
-            self._warn("could not cache text of %s (%s)" % (url, e))
+            # Once per run: the cache only saves time, and a server that cannot
+            # keep it would otherwise log one line per file.
+            if not any(w.startswith("could not cache text") for w in self._warnings):
+                self._warn("could not cache text of %s (%s) -- text is read anyway; "
+                           "further cache failures this run not repeated" % (url, e))
 
     def _text_for(self, url: str, length: str, fp: str) -> Tuple[str, str, dict]:
         """The file's text: from the cache by fingerprint, else downloaded once per
@@ -452,49 +449,19 @@ class CDACrawler:
                                   last_updated_date=_date(updated)))
         return docs
 
-    def _title_path(self, detail_url: str) -> pathlib.Path:
-        return self.title_cache_dir / ("%s.json" % hashlib.sha1(detail_url.encode("utf-8")).hexdigest())
-
-    def _kept_title(self, detail_url: str, cut: str) -> str:
-        """The full title last read from this Details page, if it still extends
-        the listing's cut label; else ""."""
-        try:
-            blob = json.loads(self._title_path(detail_url).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return ""
-        full = blob.get("title") or ""
-        return full if blob.get("detail_url") == detail_url and full.startswith(cut[:40]) else ""
-
-    def _keep_title(self, detail_url: str, full: str) -> None:
-        path = self._title_path(detail_url)
-        try:
-            if json.loads(path.read_text(encoding="utf-8")).get("title") == full:
-                return
-        except (OSError, ValueError):
-            pass
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"detail_url": detail_url, "title": full},
-                                       ensure_ascii=False), encoding="utf-8")
-        except OSError as e:
-            self._warn("title cache not written for %s: %s" % (detail_url, e))
-
     def _full_title(self, detail_url: str, cut: str) -> str:
-        """The uncut title from a notice's Details page. If the page is gone or
-        names something else, the title last read from it; the cut label only
-        when none was kept. A failed fetch stops the run instead."""
+        """The uncut title from a notice's Details page; the cut label only when the
+        page is gone or names something else, never because a fetch failed."""
         page = self._soup(detail_url, "notice details", gone_ok=True)
-        full = _text(page.select_one("h4.fw-bold")) if page is not None else ""
-        if full and full.startswith(cut[:40]):
-            self._keep_title(detail_url, full)
-            return full
-        why = "gone" if page is None else "title %r does not extend %r" % (full[:60], cut[:60])
-        kept = self._kept_title(detail_url, cut)
-        if kept:
-            self._warn("details %s: %s -- last full title kept" % (detail_url, why))
-            return kept
-        self._warn("details %s: %s -- cut title kept" % (detail_url, why))
-        return cut
+        if page is None:
+            self._warn("details %s: gone -- cut title kept" % detail_url)
+            return cut
+        full = _text(page.select_one("h4.fw-bold"))
+        if not full or not full.startswith(cut[:40]):
+            self._warn("details %s: title %r does not extend %r -- cut "
+                       "title kept" % (detail_url, full[:60], cut[:60]))
+            return cut
+        return full
 
     def _tabs(self, page: BeautifulSoup) -> List[Tuple[BeautifulSoup, str]]:
         """(pane, tab label) for every tab the page shows, so a tab the site adds
@@ -512,7 +479,7 @@ class CDACrawler:
         return tabs
 
     def _notices(self, page: BeautifulSoup) -> List[RegulatoryDocument]:
-        docs, seen = [], set()
+        docs, seen, ids = [], set(), {}
         for pane, tab in self._tabs(page):
             for li in pane.select("li.list-group-item"):
                 label = _text(li.find("strong"))
@@ -532,12 +499,22 @@ class CDACrawler:
                 if _CUT.search(label):
                     cut = _CUT.sub("", label)
                     title = self._full_title(detail, cut) if detail else cut
+                # Identity (config/sources/cda.yml): the Details page address, the
+                # site's own slug for the notice, so a title that changes (cut
+                # label vs full title) does not make a new row. Without one, the
+                # file and title, as before.
+                notice_id = detail or "%s|%s" % (href, title)
+                if notice_id in ids:
+                    self._warn("coverage gap: %s on two notices, first kept, %r left out"
+                               % (notice_id, title[:80]))
+                    continue
+                ids[notice_id] = title
                 published = _date(raw_date)
                 if published is None:
                     self._warn("unparsed date %r on %r" % (raw_date, label[:60]))
                 docs.append(self._doc(
                     title, href, "%s > %s" % (self.label, tab), published,
-                    detail_url=detail, listing_date=raw_date,
+                    cda_notice_id=notice_id, detail_url=detail, listing_date=raw_date,
                     text_status="" if href else
                     "no file: the site links this notice to a bare /public/storage"))
         return docs

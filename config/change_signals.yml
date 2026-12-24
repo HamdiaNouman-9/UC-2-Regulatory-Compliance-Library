@@ -2478,7 +2478,7 @@ sources:
 
 # CDA (PAKISTAN), added 2026-12-20. `crawl`: per page one GET and one HEAD per
 # file; Public Notices adds one GET per notice whose listing title is cut (111)
-# -- ~470 requests, ~13 min. Each file is also downloaded for its text (OCR,
+# -- 480 requests, 8 min (measured 2026-12-23). Each file is also downloaded for its text (OCR,
 # Urdu fallback) unless its fingerprint is in output/.cache/cda_text: the first
 # run on a machine takes ~830 requests and ~1 h 20 min (measured 2026-12-22),
 # later runs only download new or changed files. Measured against the cheaper
@@ -2489,8 +2489,8 @@ sources:
 #                     (25 Aug 2025 07:29) on every file, and a sweep of stored
 #                     files cannot see a NEW notice -- the main event here
 # Each row's hash includes its file's Content-Length, not Last-Modified.
-# Slot disabled; source_system must match config/sources/cda.yml. Identity is
-# the default (no override), as in the source config.
+# Slot disabled; source_system and identity must match config/sources/cda.yml:
+# Public Notices by extra_meta.cda_notice_id, the others by the default.
   - regulator: "Capital Development Authority Islamabad (CDA)"
     source_system: "By-Laws & Regulations"
     signal: crawl
@@ -2505,6 +2505,7 @@ sources:
     source_system: "Public Notices"
     signal: crawl
     confirm: false
+    identity: [extra_meta.cda_notice_id]
 
 # LDA (PAKISTAN), added 2026-12-22. `crawl`: four GETs find the Documents list
 # (the Downloads page, its entry script, the main bundle and the Downloads

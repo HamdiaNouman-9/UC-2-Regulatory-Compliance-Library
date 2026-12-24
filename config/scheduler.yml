@@ -367,8 +367,8 @@ jobs:
       hour: 20
       minute: 15
 
-  # CDA (PAKISTAN) — ~470 plain requests (pages, cut-title notice pages, file
-  # HEADs), ~13 min, plus a download and OCR of each new or changed file; text
+  # CDA (PAKISTAN) — 480 plain requests (pages, cut-title notice pages, file
+  # HEADs), 8 min (measured 2026-12-23), plus a download and OCR of each new or changed file; text
   # is cached by fingerprint, so only the first run on a machine downloads all
   # of them (~1 h 20 min, measured 2026-12-22). Needs tesseract with the eng
   # and urd traineddata; no desktop session. Saturday 16:00: Sunday's run is

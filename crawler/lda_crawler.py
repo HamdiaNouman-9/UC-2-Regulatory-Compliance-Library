@@ -332,7 +332,11 @@ class LDACrawler:
                                         "info": info, "text": text}, ensure_ascii=False),
                             encoding="utf-8")
         except OSError as e:
-            self._warn("could not cache text of %s (%s)" % (url, e))
+            # Once per run: the cache only saves time, and a server that cannot
+            # keep it would otherwise log one line per file.
+            if not any(w.startswith("could not cache text") for w in self._warnings):
+                self._warn("could not cache text of %s (%s) -- text is read anyway; "
+                           "further cache failures this run not repeated" % (url, e))
 
     def _doc(self, title: str, filename: str) -> Optional[RegulatoryDocument]:
         url = FILE_BASE + quote(filename)
