@@ -1,0 +1,123 @@
+# Sindh Revenue Board (SRB) -- Pakistan
+#
+# Onboarded 2026-12-24 on branch feature/pakistan-regulators (user: "lets
+# onboard Sindh Revenue Board (SRB)"; sheet: "Act, Rules, Amendments,
+# Notifications, Restoration, Suspension, Circular, Forms",
+# https://www.srb.gos.pk/srb/). One source per listing of the site's
+# Downloads menu (the menu has no page of its own); each listing is one
+# table with every row in its HTML, one file per row, filed flat under the
+# page's own heading, as in the manual library.
+#
+#   Sindh Revenue Board (SRB)
+#     |- Acts, Rules & Amendments     /srb/acts-rules-amendments/     64
+#     |- Notifications                /srb/notification/             733
+#     |- Restorations                 /srb/restorations/             427
+#     |- Suspensions                  /srb/suspensions/            1,436
+#     |- Forms                        /srb/forms/                     26
+#     |- Circulars                    /srb/circulars/                104
+#     |- Publications                 /srb/publications/              20
+#     |- Judgements                   /srb/judgements/                44
+#                                     (rows, measured 2026-12-24)
+#
+#   Publications and Judgements were left out at first (user, 2026-12-24:
+#   the six on the sheet) and added 2026-12-29 (user: "yes add
+#   publications and judgements"), as the manual library has both folders.
+#   The manual library's "SRB Service" and "SRB Archive" folders are not on
+#   the site's menu.
+#
+#   Titles: the site's Title (or Name) column " - " its Subject (or Reason),
+#   as SBP's circulars (user, 2026-12-24); a subject that only names the
+#   kind of document ("NOTIFICATION") or repeats the title is left off.
+#   Same-name rows take the date, else the file name.
+#   section_path: empty; the pages have no breadcrumb.
+#
+#   menu_check: the first source reads the Downloads menu each run; an item
+#   no source reads and not left out is read into a folder of its own, with
+#   a warning, so a new listing is picked up the day it appears.
+#
+# Measured 2026-12-24: plain GET with a browser User-Agent, no challenge;
+#   a HEAD on a file answers 200 with Content-Length only (no ETag, no
+#   Last-Modified), so rows hash the file URL and the row's cells. Cost: one
+#   page GET per source (the first source also follows any new menu item).
+#   min_rows: about four fifths of the measured counts.
+
+regulator: "Sindh Revenue Board (SRB)"
+owner: Abeer
+
+sources:
+
+  - name: "Acts, Rules & Amendments"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/acts-rules-amendments/"
+      source_system: "Acts, Rules & Amendments"
+      min_rows: 50
+      menu_check:
+        label: "Downloads"
+        read:
+          - "https://www.srb.gos.pk/srb/acts-rules-amendments/"
+          - "https://www.srb.gos.pk/srb/notification/"
+          - "https://www.srb.gos.pk/srb/restorations/"
+          - "https://www.srb.gos.pk/srb/suspensions/"
+          - "https://www.srb.gos.pk/srb/forms/"
+          - "https://www.srb.gos.pk/srb/circulars/"
+          - "https://www.srb.gos.pk/srb/publications/"
+          - "https://www.srb.gos.pk/srb/judgements/"
+        left_out: []
+
+  - name: "Notifications"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/notification/"
+      source_system: "Notifications"
+      min_rows: 580
+
+  - name: "Restorations"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/restorations/"
+      source_system: "Restorations"
+      min_rows: 340
+
+  - name: "Suspensions"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/suspensions/"
+      source_system: "Suspensions"
+      min_rows: 1150
+
+  - name: "Forms"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/forms/"
+      source_system: "Forms"
+      min_rows: 20
+
+  - name: "Circulars"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/circulars/"
+      source_system: "Circulars"
+      min_rows: 80
+
+  - name: "Publications"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/publications/"
+      source_system: "Publications"
+      min_rows: 16
+
+  - name: "Judgements"
+    mode: custom
+    crawler_class: "crawler.srb_crawler.SindhRevenueBoardCrawler"
+    init_kwargs:
+      seed_url: "https://www.srb.gos.pk/srb/judgements/"
+      source_system: "Judgements"
+      min_rows: 35

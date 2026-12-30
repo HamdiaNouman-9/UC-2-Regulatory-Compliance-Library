@@ -1423,6 +1423,16 @@ _MONITOR_JOBS = {
     "monitor_hhs",
     "monitor_ncua",
     "monitor_occ",
+    # Pakistan (feature/pakistan-regulators), 2026-12-29. All seven existed in
+    # jobs/monitor_jobs.py and scheduler.py but not here, so the API answered
+    # "unknown monitoring job" for every one of them.
+    "monitor_sbp",
+    "monitor_nab",
+    "monitor_fbr",
+    "monitor_secp",
+    "monitor_fia",
+    "monitor_ccp",
+    "monitor_srb",
 }
 
 _monitor_state: Dict[str, Dict[str, Any]] = {}
@@ -1665,8 +1675,7 @@ def monitoring_staleness():
 #
 # THIS ALWAYS RUNS THE MONITORING PATH, NEVER A FROM-ZERO RE-INGEST. Every job
 # reachable here already diffs against what regulations already holds:
-# run_sbp_pipeline / run_secp_pipeline call orchestrator.filter_new_documents
-# on every run, CBB is monitor_cbb (config/sources/cbb.yml), and every monitor_* job is a change-detection
+# CBB is monitor_cbb (config/sources/cbb.yml), and every monitor_* job is a change-detection
 # sweep by construction (jobs/monitor_jobs.py's module docstring). There is no
 # "wipe and re-crawl everything" mode reachable from this endpoint.
 #
@@ -1686,8 +1695,17 @@ def monitoring_staleness():
 _ACRONYM_RE = re.compile(r'\(([A-Za-z0-9]+)\)\s*$')
 
 REGULATOR_REGISTRY: Dict[str, Dict[str, Any]] = {
-    "SBP":  {"job": "sbp_pipeline",  "display": "State Bank of Pakistan (SBP)", "status": "active"},
-    "SECP": {"job": "secp_pipeline", "display": "Securities and Exchange Commission of Pakistan (SECP)", "status": "active"},
+    # Pakistan (feature/pakistan-regulators), 2026-12-29. SBP and SECP pointed
+    # at sbp_pipeline / secp_pipeline, the crawlers for the old sites (SBP's
+    # old pages answer 404); both now point at their monitor jobs, and the
+    # other five Pakistan regulators are listed.
+    "SBP":  {"job": "monitor_sbp",  "display": "State Bank of Pakistan (SBP)", "status": "active"},
+    "SECP": {"job": "monitor_secp", "display": "Securities and Exchange Commission of Pakistan (SECP)", "status": "active"},
+    "NAB":  {"job": "monitor_nab",  "display": "National Accountability Bureau (NAB)", "status": "active"},
+    "FBR":  {"job": "monitor_fbr",  "display": "Federal Board of Revenue (FBR)", "status": "active"},
+    "FIA":  {"job": "monitor_fia",  "display": "Federal Investigation Agency (FIA)", "status": "active"},
+    "CCP":  {"job": "monitor_ccp",  "display": "Competition Commission of Pakistan (CCP)", "status": "active"},
+    "SRB":  {"job": "monitor_srb",  "display": "Sindh Revenue Board (SRB)", "status": "active"},
     # SAMA has two pipelines; this deliberately picks the MONITORING one
     # (SAMA's own revision feed) rather than run_sama_pipeline's full sweep.
     "SAMA": {"job": "monitor_sama",  "display": "Saudi Arabian Monetary Authority (SAMA)", "status": "active"},
@@ -2547,7 +2565,8 @@ def _run_requirement_activity_analysis_for_regulation(regulation_id: int) -> Non
         page_html = row.get("document_html") or ""
         page_text = meta.get("content_text") or ""
         if not meta.get("org_pdf_text"):
-            page_html, page_text, page_hidden = prepare_page(page_html, page_text)
+            page_html, page_text, page_hidden = prepare_page(page_html, page_text,
+                                                             row.get("document_url"))   # CHG-042
         main_text = (meta.get("org_pdf_text") or page_text or page_html or "").strip()
         if len(main_text) < 200 and row.get("document_url"):
             # Nothing stored at all -- e.g. a PDF-only crawl that was never

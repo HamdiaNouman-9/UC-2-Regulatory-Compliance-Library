@@ -1,0 +1,86 @@
+# Competition Commission of Pakistan (CCP) -- Pakistan
+#
+# Onboarded 2026-12-21 on branch feature/pakistan-regulators
+# (https://www.cc.gov.pk/). First asked for: Act, Rules, Regulations,
+# Notification, Guidelines; widened the same day by the user to everything
+# under the header menu "THE LAW", and whatever is added there later.
+# cc.gov.pk: plain GET with a browser User-Agent answers 200, no challenge;
+# pages send Cache-Control no-store; files answer HEAD with Last-Modified and
+# Content-Length.
+#
+# Shape: two sources, one per header menu; THE LAW first. Every item of
+# that menu is a folder found at run time, so an item the site adds is read
+# on the next run with no change here; the h2 headings on a page are its
+# subfolders, also read at run time. On 2026-12-21:
+#
+#   CCP > The Law
+#     |- MRTPO Law               /home/mrtpo_law: the page's text, one row
+#     |- Competition Act 2010    /home/func_comp_act: the page's text and the
+#     |                          Act PDF
+#     |- Commission's Mandate    /home/commission_mandate: the page's text
+#     |- Rules                   /home/rules_new: one table, 6 rules
+#     |- Regulations             /home/regulations: 8 headings, 16 files
+#     |- Notifications           /home/notifications: 7 headings, 46 files
+#     |- Guidelines              /home/guidelines: one table, 12 guidelines
+#
+# category is the menu item. section_path is the breadcrumb the page shows
+# ("THE LAW > RULES"; Commission's Mandate shows "ABOUT CCP > COMMISSION's
+# MANDATE"); the Competition Act page shows none, so its rows leave it
+# empty. Nothing is paged: every row is in the page's HTML.
+#
+# The regulator string is what doc_path[0] and regulations.regulator hold;
+# config/countries.yml lists it under Pakistan with the same spelling.
+
+regulator: "Competition Commission of Pakistan (CCP)"
+owner: Abeer
+
+sources:
+
+  - name: "The Law"
+    mode: custom
+    crawler_class: "crawler.ccp_crawler.CompetitionCommissionPakistanCrawler"
+    init_kwargs:
+      # the page the header menu is read from
+      seed_url: "https://cc.gov.pk/"
+      source_system: "The Law"
+      menu_label: "THE LAW"
+      # all items together; 84 rows measured 2026-12-21
+      min_rows: 65
+      # menu items not read, by URL; none (user, 2026-12-21: everything
+      # under THE LAW)
+      left_out: []
+
+  # Enforcement / Orders (user, 2026-12-21): the manual library's
+  # "Decisions and Opinions > Orders" (empty there) and Advocacy match the
+  # site's Orders and Policy Notes & Opinions. Every page under the menu is
+  # read unless left out here, with everything under it; a new item is read
+  # on the next run. On 2026-12-21:
+  #   Orders > All Orders By Commission   /home/orders: one fold per year
+  #                                       (2026 to 2008, none for 2023),
+  #                                       about 180 orders, each a PDF on
+  #                                       appadminccp.cc.gov.pk
+  #   Policy Notes & Opinions             /home/policy_notes: Policy Notes,
+  #                                       Opinions, Comments; about 45 PDFs
+  # An order's "View" page (/home/vieworders/<n>) is not read: the PDF is
+  # the order.
+  - name: "Enforcement / Orders"
+    mode: custom
+    crawler_class: "crawler.ccp_crawler.CompetitionCommissionPakistanCrawler"
+    init_kwargs:
+      seed_url: "https://cc.gov.pk/"
+      source_system: "Enforcement / Orders"
+      menu_label: "ENFORCEMENT / ORDERS"
+      min_rows: 170
+      left_out:
+        # explanatory pages on the Act, not documents
+        - "https://cc.gov.pk/home/key_concepts"
+        # the orders of one section of the Act: all in All Orders By
+        # Commission (Section 3: 21 of 21, measured 2026-12-21)
+        - "https://cc.gov.pk/home/Section3"
+        - "https://cc.gov.pk/home/Section4"
+        - "https://cc.gov.pk/home/Section10"
+        - "https://cc.gov.pk/home/Section39"
+        # no match in the manual library (user, 2026-12-21)
+        - "https://cc.gov.pk/home/enquiryreports"
+        - "https://cc.gov.pk/home/mergers_acq"
+        - "https://cc.gov.pk/home/exemptioncertificates"

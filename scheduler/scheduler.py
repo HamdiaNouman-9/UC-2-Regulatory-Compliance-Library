@@ -28,7 +28,6 @@ from dotenv import load_dotenv
 
 from orchestrator.orchestrator import Orchestrator
 from crawler.sbp_crawler_wrapper import SBPCrawler
-from crawler.secp_crawler import SECPCrawler
 from processor.downloader import Downloader
 from processor.html_fallback_engine import HTMLFallbackEngine
 from storage.mssql_repo import MSSQLRepository
@@ -350,7 +349,7 @@ def reload_jobs(scheduler) -> int:
 # import here cannot stop the existing SBP/SECP jobs from being scheduled.
 from jobs.monitor_jobs import (monitor_bahrain_bourse, monitor_cbb,  # noqa: E402
                                monitor_cbe, monitor_cbi, monitor_cbj,
-                               monitor_cbk_ke,
+                               monitor_cbk_ke, monitor_sbp, monitor_nab, monitor_fbr, monitor_secp, monitor_fia, monitor_ccp, monitor_srb,
                                monitor_cfpb, monitor_dfa, monitor_dfpi, monitor_fdic,
                                monitor_fema, monitor_ffiec, monitor_fincen, monitor_frrs,
                                monitor_hhs, monitor_ncua, monitor_occ,
@@ -405,6 +404,18 @@ DIRECT_JOB_MAPPING = {
     "monitor_cbj": monitor_cbj,
     # Kenya, onboarded 2026-10-30. Ships DISABLED in config/scheduler.yml.
     "monitor_cbk_ke": monitor_cbk_ke,
+    # Pakistan, onboarded 2026-12-16. Ships DISABLED in config/scheduler.yml.
+    "monitor_sbp": monitor_sbp,
+    # Pakistan, onboarded 2026-12-17. Ships DISABLED in config/scheduler.yml.
+    "monitor_nab": monitor_nab,
+    "monitor_fbr": monitor_fbr,
+    # Pakistan, onboarded 2026-12-21. Ships DISABLED; needs a desktop session.
+    "monitor_secp": monitor_secp,
+    # Pakistan, onboarded 2026-12-21. Ships DISABLED.
+    "monitor_fia": monitor_fia,
+    "monitor_ccp": monitor_ccp,
+    # Pakistan, onboarded 2026-12-24. Ships DISABLED.
+    "monitor_srb": monitor_srb,
     # United States, onboarded 2026-09/10 (feature/usa-regulators). All
     # ship DISABLED in config/scheduler.yml until their workbooks are promoted.
     "monitor_cfpb": monitor_cfpb,
@@ -487,6 +498,13 @@ API_JOB_MAPPING = {
     "monitor_cbi": lambda: trigger_monitor_via_api("monitor_cbi"),
     "monitor_cbj": lambda: trigger_monitor_via_api("monitor_cbj"),
     "monitor_cbk_ke": lambda: trigger_monitor_via_api("monitor_cbk_ke"),
+    "monitor_sbp": lambda: trigger_monitor_via_api("monitor_sbp"),
+    "monitor_nab": lambda: trigger_monitor_via_api("monitor_nab"),
+    "monitor_fbr": lambda: trigger_monitor_via_api("monitor_fbr"),
+    "monitor_secp": lambda: trigger_monitor_via_api("monitor_secp"),
+    "monitor_fia": lambda: trigger_monitor_via_api("monitor_fia"),
+    "monitor_ccp": lambda: trigger_monitor_via_api("monitor_ccp"),
+    "monitor_srb": lambda: trigger_monitor_via_api("monitor_srb"),
     "monitor_cfpb": lambda: trigger_monitor_via_api("monitor_cfpb"),
     "monitor_dfa": lambda: trigger_monitor_via_api("monitor_dfa"),
     "monitor_dfpi": lambda: trigger_monitor_via_api("monitor_dfpi"),

@@ -242,6 +242,41 @@ in a key of its own (`occ_subtopic`, `dfpi_trail`, `fr_section`,
 
 ---
 
+### Read one file per source before the export
+
+The offline test proves the listings, titles and paths. It does not prove the
+text step: nothing in it downloads a file. Before an export is handed over,
+take the first file of every source and put it through the pipeline's own
+download and extraction:
+
+```python
+import orchestrator.orchestrator as om
+o = om.Orchestrator.__new__(om.Orchestrator); o.log = lambda *a, **k: None
+text = o._safe_pdf_text(url)        # what the export will get for this file
+```
+
+Expect text for a born-digital file and say so per source; a scan gives none
+on a machine without Tesseract, and that is reported, not hidden. One request
+per source, paced, never beside another stream to the same host.
+
+What this would have caught: srb.gos.pk puts a byte-order mark before every
+PDF, the not-a-PDF check refused all 2,790 files, and the first SRB export
+(2026-12-24) had no file text (CHG-040).
+
+### Open a flagged file before trusting a flag
+
+When a workbook's `hidden_text_review` sheet lists files, open at least one
+and look. A flag is the detector's claim, not a finding. sbp4's five
+"100% hidden" PDFs were table text whose border lines PyMuPDF reports as one
+drawing; the detector tested the drawing's enclosing box, so black text inside
+the table read as black on black (2026-12-24).
+
+Since CHG-042 a flag removes nothing: the text stays in the model's copy and
+the sheet's `action` column says "kept for review". If, after opening the
+file, the text really should stay out, add its `file_url` (or the page's
+`document_url`) under `remove:` in `config/hidden_text_review.yml`, with the
+reason and who decided. Never set `HIDDEN_TEXT_MODE=remove` to clear a sheet.
+
 ## 5. Export, check, and prove stability
 
 ```
@@ -298,6 +333,36 @@ today:
 `scratchpad/.../audit_occ2.py` is a working version — 20 checks, structure,
 content and formatting.
 
+### Every page as the site presents it (rule for every regulator)
+
+Before a regulator is called done, **every** page the crawl visits is checked
+against the page in a browser, not only the pages that became rows. A page
+can show content the HTML does not carry as text, and the crawl then stores
+a near-empty row or no row at all without any warning.
+
+FBR, 2026-12-22: "Chronological and Subject Wise Grouping of ST SROs" shows a
+16-tab table of 1,395 SROs. It is a Google Sheet in an `<iframe>`; the
+crawler stripped iframes, so the row held only a 321-character disclaimer.
+Two clean exports and a stable diff did not show it; the user did, from a
+screenshot.
+
+Re-read every visited page (cached, one paced stream) and list per page:
+
+- `<iframe>`, `<embed>`, `<object>` inside the content block, with their
+  `src` (Google Sheets/Docs, Power BI, Tableau, PDF viewers, video)
+- tables whose cells hold text and not only links (data a link-only reader
+  drops), and tabs, accordions or "load more" that hide part of the content
+- content loaded by script (an empty container plus an XHR/JSON call)
+- links to other hosts, and what they are
+- pages that produced no row, and pages whose stored text is under ~300
+  characters
+
+Then open the thin and the flagged ones in a browser next to the stored row.
+Each finding is either read (embedded content becomes rows under the page,
+as the site groups it: FBR's sheet tabs are subfolders) or named as left out
+in the doc. The crawler warns on any embedded frame it does not read, so a
+new one is never dropped in silence.
+
 ### Always resolve the sidecar
 
 Excel cells stop at 32,767 characters and **`extra_meta` overflows too**. A
@@ -338,6 +403,23 @@ the signal already flagged.
 Ship the scheduler slot `enabled: false` until a human has read the workbook — a
 detected change writes through `_crawl_into_db` straight to MSSQL.
 
+**A monitor job has to be named in four places**, or it never runs:
+`jobs/monitor_jobs.py` (the function), both job maps in
+`scheduler/scheduler.py` (`DIRECT_JOB_MAPPING` and `API_JOB_MAPPING`), and
+in `apis/pipeline_api.py` both `_MONITOR_JOBS` (the allowlist; a job missing
+from it answers "unknown monitoring job") and `REGULATOR_REGISTRY` (one entry
+per regulator). The scheduler runs in API mode by default, so a job missing
+from `_MONITOR_JOBS` fails every scheduled run. All seven Pakistan jobs were
+missing from the API until 2026-12-29; Kenya and the USA were fixed the same
+way on 2026-11-02.
+
+**Pick the slot against every other `monitor_*` slot**, not only the
+country's own. One monitor job runs at a time (`_run_exclusive`); a job that
+starts while another holds the lock is skipped for the week, silently.
+Cheapest and most predictable first, the long run last, each slot after the
+previous run's measured length. Check `config/scheduler.yml` for a first run
+that is longer than the usual one (`monitor_hhs`: up to 4 hours).
+
 Delete the regulator's `output/change_state/crawl/*.json` before enabling a job
 if the shape changed during the build; otherwise stale records start a
 withdrawal clock on rows that no longer exist.
@@ -374,8 +456,13 @@ Before writing "unlike the others" or "the only one", loop
 3. Probe access twice, then ask.
 4. Survey from cached HTML; put material forks to the user with counts.
 5. Build with `lxml`; relative depths; furniture by shape.
+   Read the first file of every source through the pipeline before the
+   export.
 6. Export → `check` → **diff two exports**.
-7. Audit for what went missing, resolving the sidecar.
+7. Audit for what went missing, resolving the sidecar; check **every visited
+   page** against the site as presented (iframes, embedded sheets, text tables,
+   script-loaded content, thin rows).
+   Open at least one file on the `hidden_text_review` sheet.
 8. One signal per source system, measured; slot disabled.
 9. Rebuild the country artifact.
 10. Re-read the manual library and compare, before saying it is done.

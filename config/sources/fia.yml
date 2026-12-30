@@ -1,0 +1,81 @@
+# Federal Investigation Agency (FIA) -- Pakistan
+#
+# Onboarded 2026-12-21 on branch feature/pakistan-regulators (user: "lets
+# onboard fia meanwhile"). Shaped like the US topic sources (OCC, HHS): one
+# source per landing page of the site. The page is the umbrella folder,
+# named by its own heading; every box on the page is a subfolder named by
+# the box's own heading, found at run time (user, 2026-12-21: "whatever
+# comes under this link, e.g. SROs, becomes another subfolder within the
+# umbrella one; if there's an additional section on the main page it is
+# added"). Nothing below a box is named here or in the crawler.
+#
+#   Federal Investigation Agency (FIA)
+#     |- Laws, SOP & Rules                 /fia-new/public/laws        76 rows
+#     |    |- Laws                          14 files + the FIA Act page (its
+#     |    |    |- FIA Act, 1974            text a row; its schedule of
+#     |    |                                offences, 37 PDFs, in here)
+#     |    |- Standing Order Procedures (SOPs)   13
+#     |    |- SRO                           1
+#     |    |- Rules                         10
+#     |- Information (RTI Act 2017)        /fia-new/public/infoact2019  3 rows
+#          |- Public Information Officer under the Right of Access to
+#             Information Act, 2017         request form, schedule of costs,
+#                                           officer notification
+#
+#   The RTI Act itself is not on the site. The RTI page's other boxes are
+#   left out by name (skip_boxes): staff directories by zone (personal
+#   data), expenditure statements, annual reports. Tenders, news, press
+#   releases and the gallery are not read (user, 2026-12-21: tenders out).
+#
+#   section_path = the breadcrumb of the page a row was found on, as the
+#   site shows it ("Home > Public Information > Laws, SOP & Rules"; the FIA
+#   Act page and its schedule: "Home > About Us > FIA Act, 1974").
+#   Titles: the site's link text tidied; generic or short titles carry their
+#   folder; same-name rows take the file's name. No ambiguous titles.
+#
+#   menu_check: each run reads the site's "Public Information" menu and
+#   warns about any item that no source reads and that is not left out, so
+#   a new regulatory page elsewhere on the site is seen the day it appears.
+#
+# Measured 2026-12-21: plain GET with a browser User-Agent, no challenge;
+#   Cache-Control: no-store on pages; HEAD on a file answers 200 with
+#   Content-Length and Last-Modified (the file stamp); certificate verifies
+#   normally. Cost: 3 page GETs + 74 HEADs, a minute or two at the pacer.
+
+regulator: "Federal Investigation Agency (FIA)"
+owner: Abeer
+
+sources:
+
+  - name: "Laws, SOP & Rules"
+    mode: custom
+    crawler_class: "crawler.fia_crawler.FederalInvestigationAgencyCrawler"
+    init_kwargs:
+      seed_url: "https://www.fia.gov.pk/fia-new/public/laws"
+      source_system: "Laws, SOP & Rules"
+      min_rows: 60
+      menu_check:
+        label: "Public Information"
+        read:
+          - "https://www.fia.gov.pk/fia-new/public/laws"
+          - "https://www.fia.gov.pk/fia-new/public/infoact2019"
+        left_out:
+          - "https://www.fia.gov.pk/fia-new/public/press-pub"
+          - "https://www.fia.gov.pk/fia-new/public/news_"
+          - "https://www.fia.gov.pk/fia-new/public/gallery_"
+          - "https://www.fia.gov.pk/fia-new/public/tenders"
+          - "https://www.fia.gov.pk/fia-new/public/links"
+          - "https://www.fia.gov.pk/fia-new/public/files/Pensionrules.pdf"
+          - "https://www.opf.org.pk"
+
+  - name: "Information (RTI Act 2017)"
+    mode: custom
+    crawler_class: "crawler.fia_crawler.FederalInvestigationAgencyCrawler"
+    init_kwargs:
+      seed_url: "https://www.fia.gov.pk/fia-new/public/infoact2019"
+      source_system: "Information (RTI Act 2017)"
+      min_rows: 2
+      skip_boxes:
+        - "FIA Employees Directory"
+        - "Budgets, Salaries, Perks and Privileges"
+        - "Information/ Data related to Enquiries/ Cases"

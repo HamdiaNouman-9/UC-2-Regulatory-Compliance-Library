@@ -1,0 +1,96 @@
+# National Accountability Bureau (NAB) -- Pakistan
+#
+# Onboarded 2026-12-17 on branch feature/pakistan-regulators; rebuilt
+# 2026-12-21 to one source per page, every page read in full at run time
+# (see crawler/nab_crawler.py). nab.gov.pk is a WordPress/Elementor site
+# rebuilt in March 2025. The manual library's NAB branch (Quarterly UPDATE,
+# Closed EBM Cases, Case Studies, IMPORTANT DOCUMENTS) is the old site's menu;
+# those pages are gone.
+#
+# Shape (user, 2026-12-17: the four pages as the site shows them; tenders
+# and press releases left out):
+#
+#   NAB
+#     |- Public Information   /public-information/, a post grid (each post
+#     |                       shows its PDF in a viewer) and a file link
+#     |- Complaints           /complaints/, instructions and specimen
+#     |                       affidavit, English and Urdu
+#     |- NAO                  /nao/, the ordinance in a viewer and as a
+#     |                       download button
+#     |- Downloads            /downloads/, files and linked post pages; not
+#                             in the menu or linked from any page, read by
+#                             its address
+#
+# Every post, viewer, file and linked site page on a page is read; a page
+# linked that is a header-menu item is its own section. Only what is named
+# below is left out. No NAB page shows a breadcrumb: section_path is
+# "Home > <page>".
+#
+# Measured 2026-12-17 and 2026-12-21:
+#   plain GET with a browser User-Agent: 200 on every page, no challenge.
+#   HEAD on a file answers 200 with Content-Length and Last-Modified -- that
+#     is the file stamp.
+#   TLS: the server omits its intermediate certificate; the crawler module
+#     switches the process to the operating system's certificate store
+#     (truststore); verification stays on.
+#   The site's WordPress REST API (/wp-json/) is NOT read: its media listing
+#     exposes complainants' personal uploads.
+#
+# The regulator string is what doc_path[0] and regulations.regulator hold;
+# config/countries.yml lists it under Pakistan with the same spelling.
+
+regulator: "National Accountability Bureau (NAB)"
+owner: Abeer
+
+sources:
+
+  - name: "Public Information"
+    mode: custom
+    crawler_class: "crawler.nab_crawler.NationalAccountabilityBureauCrawler"
+    init_kwargs:
+      seed_url: "https://nab.gov.pk/public-information/"
+      source_system: "Public Information"
+      min_rows: 2
+      # The header menu: read by a source, or left out by name. Any other
+      # item is a warning.
+      menu_check:
+        read:
+          - "https://nab.gov.pk/nao/"
+          - "https://nab.gov.pk/complaints/"
+        left_out:
+          - "https://nab.gov.pk/"
+          - "https://nab.gov.pk/about-us/"
+          - "https://nab.gov.pk/gallery/"
+          - "https://nab.gov.pk/achievements/"
+          - "https://nab.gov.pk/leadership/"
+          - "https://nab.gov.pk/press-release/"
+          - "https://nab.gov.pk/contact-us/"
+
+  - name: "Complaints"
+    mode: custom
+    crawler_class: "crawler.nab_crawler.NationalAccountabilityBureauCrawler"
+    init_kwargs:
+      seed_url: "https://nab.gov.pk/complaints/"
+      source_system: "Complaints"
+      min_rows: 4
+      # The online complaint form: a form, not a document.
+      skip_pages:
+        - "https://nab.gov.pk/online-complaint/"
+
+  - name: "NAO"
+    mode: custom
+    crawler_class: "crawler.nab_crawler.NationalAccountabilityBureauCrawler"
+    init_kwargs:
+      seed_url: "https://nab.gov.pk/nao/"
+      source_system: "NAO"
+      min_rows: 1
+      names:
+        "NAO": "National Accountability Ordinance, 1999"
+
+  - name: "Downloads"
+    mode: custom
+    crawler_class: "crawler.nab_crawler.NationalAccountabilityBureauCrawler"
+    init_kwargs:
+      seed_url: "https://nab.gov.pk/downloads/"
+      source_system: "Downloads"
+      min_rows: 3

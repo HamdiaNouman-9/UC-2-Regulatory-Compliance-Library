@@ -1,0 +1,185 @@
+# Federal Board of Revenue (FBR) -- Pakistan
+#
+# Onboarded 2026-12-17 on branch feature/pakistan-regulators. www.fbr.gov.pk
+# is an ASP.NET site: plain GET with a browser User-Agent answers 200 on
+# every page, no challenge; files sit on download1.fbr.gov.pk. The manual
+# library's FBR branch is Legal Resources with eight children, which is the
+# site's own menu; each child is one source below.
+#
+# Shape (user, 2026-12-17: everything; the site's chain; the NTN lists
+# out; Tax Forms in):
+#
+#   FBR > Legal Resources / Publications   (the home page box's heading, in
+#                                          full; user, 2026-12-22)
+#     |- Acts                      ~97 rows  /act-rules-ordinances/131226, "Acts"
+#     |                                      group: 15 files + 4 category pages
+#     |                                      (Customs Act 23 versions, Sales Tax
+#     |                                      Act 20, Federal Excise Act 18,
+#     |                                      Finance Acts 21)
+#     |- Ordinance                 ~43 rows  same page, "Ordinance" group
+#     |- Rules                     ~50 rows  same page, "Rules" group, 9 category
+#     |                                      pages
+#     |- SROs / Notifications   ~4,300 rows  /sros: Inland Revenue (Income Tax
+#     |                                      1,093, Sales Tax 1,535, Federal
+#     |                                      Excise 273: JSON tables), Customs
+#     |                                      (Active SROs Import 128 and Export
+#     |                                      34: static tables, each active
+#     |                                      SRO's amending SROs kept in its
+#     |                                      detail; Amending/Archived 1,982:
+#     |                                      JSON, the active files among them
+#     |                                      stored once), UNSC Resolution 27
+#     |- Orders / Circulars      2,188 rows  /orders: 11 JSON tables (Income Tax
+#     |                                      Circulars 775, Jurisdiction Orders
+#     |                                      Income Tax 1,021, ...)
+#     |- Tax Forms                  20 rows  Income Tax Return Form page and
+#     |                                      Withholding Tax Forms (3 category
+#     |                                      pages); not among the listings the
+#     |                                      user gave, added on 2026-12-17
+#     |- Publication / Brochures  ~110 rows  /publications-brochures/131209: ten
+#     |                                      publication sub-pages, two brochure
+#     |                                      pages, the Economic Survey
+#     |- Taxpayers Audit             9 rows  /taxpayers-audit/131228: Audit Policy
+#                                            and a judgment. NOT READ: the eight
+#                                            "NTNs of cases selected for audit"
+#                                            pages (taxpayer numbers)
+#   Every link a page shows is taken under the heading it sits under; a link
+#   to a site page is followed (two levels at most) and its files become
+#   rows under that page's name; nothing is named in advance. A page's own
+#   text is a row when it holds 200+ characters beyond its links and tables
+#   (two pages do today: the Sales Tax SRO groupings disclaimer, the
+#   Research and Analysis page).
+#
+# Measured 2026-12-17 from one cached copy of each listing and a sample of
+# every page kind below them:
+#   The SRO and Orders pages are empty HTML; their tables come from POST
+#     /Home/LoadSROs (department=..., 2,000 rows in one answer) and POST
+#     /Home/ShowOrdersFiltered (CategoryID=<id>, Parent=true, every year).
+#     The crawler posts to those, as the page's own script does.
+#   Hashes: url|title|reference|date|detail from the listing; no HEAD per
+#     file. The file server names uploads with a timestamp (3,452 of 4,566
+#     URLs seen), so a replaced file is a new URL; the rest are the pre-2010
+#     SRO archive. 8,100 HEADs at the pacer's rate would add about six
+#     hours to every run.
+#   178 Orders rows link files the file server does not serve (404 or an
+#     HTML answer). They are rows; the download stage will say so. One
+#     Customs SRO row's file URL has a CRLF inside it on the site (dropped
+#     the way a browser drops it; the link is dead either way).
+#   Off-site files (three research papers linked from the Research and
+#     Analysis page) are not rows: only fbr.gov.pk hosts are.
+#   Sitemap.xml: 500 URLs, every lastmod 2019-07-15 -- not a signal.
+#
+# Rebuilt 2026-12-21 to the rules every regulator follows: each source
+# names its page(s) here; section_path is the breadcrumb the page shows
+# (ol.breadcrumb), empty where a page shows none; short titles that name no
+# kind of document carry their folder; the Legal Resources menu is checked
+# once (on Acts), not by every source.
+#
+# Cost: about 120 requests (8 sources, ~70 sub-pages, 16 JSON posts, the
+# 16 JSON-fed pages once each for their breadcrumb), a few minutes at the
+# pacer; the pipeline's download stage then fetches the
+# ~8,100 files.
+#
+# The regulator string below is what doc_path[0] and regulations.regulator
+# hold; config/countries.yml lists it under Pakistan with the same spelling.
+
+regulator: "Federal Board of Revenue (FBR)"
+owner: Abeer
+
+sources:
+
+  - name: "Acts"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "Acts"
+      seed_url: "https://www.fbr.gov.pk/act-rules-ordinances/131226"
+      group: "Acts"
+      min_rows: 80
+      # The home page's Legal Resources menu: read by a source or left out
+      # by name; any other item is a warning. Checked by this source only.
+      menu_check:
+        label: "Legal Resources"
+        read:
+          - "https://www.fbr.gov.pk/act-rules-ordinances/131226"
+          - "https://www.fbr.gov.pk/sros"
+          - "https://www.fbr.gov.pk/orders"
+          - "https://www.fbr.gov.pk/publications-brochures/131209"
+          - "https://www.fbr.gov.pk/taxpayers-audit/131228"
+        left_out: []
+
+  - name: "Ordinance"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "Ordinance"
+      seed_url: "https://www.fbr.gov.pk/act-rules-ordinances/131226"
+      group: "Ordinance"
+      min_rows: 30
+
+  - name: "Rules"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "Rules"
+      seed_url: "https://www.fbr.gov.pk/act-rules-ordinances/131226"
+      group: "Rules"
+      min_rows: 40
+
+  - name: "SROs / Notifications"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "SROs / Notifications"
+      seed_url: "https://www.fbr.gov.pk/sros"
+      min_rows: 4000
+      # the home page's Updates box: an SRO it lists that no table holds is
+      # a warning and a row (user, 2026-12-22)
+      updates_check:
+        type: "SROs"
+
+  - name: "Orders / Circulars"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "Orders / Circulars"
+      seed_url: "https://www.fbr.gov.pk/orders"
+      min_rows: 1500
+      # the home page's Updates box: an order or circular it lists that no
+      # table holds is a warning and a row (user, 2026-12-22; Sales Tax
+      # General Orders 43 and 44 of 2026 were only there on 2026-12-21)
+      updates_check:
+        type: "Docs"
+
+  # Not in the Legal Resources menu; added on the user's word (2026-12-17).
+  - name: "Tax Forms"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "Tax Forms"
+      pages:
+        - folder: "Income Tax Return Form"
+          url: "https://www.fbr.gov.pk/income-tax-return-form/51147/131234"
+        - folder: "Withholding Tax Forms"
+          url: "https://www.fbr.gov.pk/withholding-tax-forms/51147/132108"
+      min_rows: 15
+
+  - name: "Publication / Brochures"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "Publication / Brochures"
+      seed_url: "https://www.fbr.gov.pk/publications-brochures/131209"
+      min_rows: 60
+
+  - name: "Taxpayers Audit"
+    mode: custom
+    crawler_class: "crawler.fbr_crawler.FederalBoardOfRevenueCrawler"
+    init_kwargs:
+      source_system: "Taxpayers Audit"
+      seed_url: "https://www.fbr.gov.pk/taxpayers-audit/131228"
+      min_rows: 8
+      # The eight "NTNs of cases selected for audit" pages: lists of
+      # taxpayer numbers, not regulation (user, 2026-12-17).
+      skip_pages:
+        - "ntns?s?-of-cases"
+        - "/ntns-cases/"

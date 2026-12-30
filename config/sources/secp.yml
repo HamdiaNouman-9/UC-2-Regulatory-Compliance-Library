@@ -1,0 +1,98 @@
+# Securities and Exchange Commission of Pakistan (SECP) -- Pakistan
+#
+# Onboarded 2026-12-20/21 on branch feature/pakistan-regulators, replacing the
+# older crawler/secp_crawler.py (Playwright + a paid reCAPTCHA solver, aimed
+# at a wall the site no longer uses). www.secp.gov.pk is WordPress with
+# Download Manager behind Cloudflare. The manual library files SECP as
+# Pakistan > SECP > Laws > Acts, Ordinances, Rules, Regulations,
+# Notifications, Directives, Guidelines, Circulars (user, 2026-12-20), plus
+# Enforcement > Orders Issued Under (user, 2026-12-21: "in").
+#
+# Shape (the site's own, read from its pages):
+#
+#   SECP
+#     |- Laws
+#     |    |- Acts            34 rows   /laws/acts/
+#     |    |- Ordinances       4 rows   /laws/ordinances/
+#     |    |- Rules           78 rows   /laws/rules/
+#     |    |- Regulations    257 rows   /laws/regulations/
+#     |    |- Notifications 1161 rows   /laws/notifications/
+#     |    |- Directives      51 rows   /laws/directives/
+#     |    |- Guidelines      52 rows   /laws/guidelines/
+#     |    |- Circulars      124 rows   /laws/circulars/
+#     |- Enforcement
+#          |- Orders Issued Under       /enforcement/orders/: one page per law
+#               |- <law>     7219 rows   from the side menu (21 on 2026-12-21,
+#                                       followed each run, nothing named here;
+#                                       Companies Act 2017 3,931 of them)
+#
+#   Every listing is one Date | Title | Download table; a row is the file
+#   (document_url = /document/<slug>/?wpdmdl=<id>, the per-load refresh
+#   token dropped). Nothing links to a sub-page. Drafts for discussion and
+#   Others sit in the Laws menu and are left out (user); anything else that
+#   appears there is warned about.
+#
+# Measured 2026-12-16 to 2026-12-21:
+#   Cloudflare challenges EVERY navigation; only a headed persistent Chrome
+#     passes (3 to 5 s). Plain requests, headless Chromium, in-page fetch(),
+#     Playwright's request context and requests with the cf_clearance cookie
+#     all get the challenge page. A Chrome window opens on the desktop for
+#     the run.
+#   The origin answers an uncached request in about 145 s whatever the page;
+#     the crawler waits up to 300 s on the interstitial and asks a page a
+#     second time at most.
+#   Files are not fetched (1,714 of them at 145 s is 69 hours): a file row's
+#     hash is url|title|date, so new, removed, renamed and re-dated documents
+#     are seen and an edit inside a PDF is not. The export's own download
+#     stage gets the challenge page for each file and logs a failed
+#     extraction; the row keeps the crawler's hash.
+#
+# Cost: 8 Laws pages + the orders landing + 21 law pages, 30 navigations at
+# about 145 s, roughly 75 minutes, in a visible Chrome; 8,980 rows.
+#
+# The regulator string below is what doc_path[0] and regulations.regulator
+# hold; config/countries.yml lists it under Pakistan with the same spelling.
+
+regulator: "Securities and Exchange Commission of Pakistan (SECP)"
+owner: Abeer
+
+sources:
+
+  # Rebuilt 2026-12-23 to the common rules: one source per landing page.
+  # Laws: every side-menu item is a folder read at run time; `sections` are
+  # the items the config knows, `left_out` those the user left out (Drafts
+  # for discussion, Others; 2026-12-20). An item in neither is read and
+  # named in the run's warnings. Rows keep their section in `category`.
+  - name: "Laws"
+    mode: custom
+    crawler_class: "crawler.secp_crawler.SecuritiesExchangeCommissionPakistanCrawler"
+    init_kwargs:
+      listing: "laws"
+      source_system: "Laws"
+      seed_url: "https://www.secp.gov.pk/laws/"
+      parents: ["Laws"]
+      sections:
+        - "https://www.secp.gov.pk/laws/acts/"
+        - "https://www.secp.gov.pk/laws/ordinances/"
+        - "https://www.secp.gov.pk/laws/rules/"
+        - "https://www.secp.gov.pk/laws/regulations/"
+        - "https://www.secp.gov.pk/laws/notifications/"
+        - "https://www.secp.gov.pk/laws/directives/"
+        - "https://www.secp.gov.pk/laws/guidelines/"
+        - "https://www.secp.gov.pk/laws/circulars/"
+      left_out:
+        - "https://www.secp.gov.pk/laws/drafts-for-discussion/rules/"
+        - "https://www.secp.gov.pk/laws/drafts-for-discussion/draft-rules-regulations/"
+        - "https://www.secp.gov.pk/laws/drafts-for-discussion/public-comments-on-drafts/"
+        - "https://www.secp.gov.pk/laws/others/"
+
+  # Orders: the landing redirects to one of its law pages; every law page in
+  # the side menu is followed (21 on 2026-12-21), nothing named here.
+  - name: "Orders Issued Under"
+    mode: custom
+    crawler_class: "crawler.secp_crawler.SecuritiesExchangeCommissionPakistanCrawler"
+    init_kwargs:
+      listing: "orders"
+      source_system: "Orders Issued Under"
+      seed_url: "https://www.secp.gov.pk/enforcement/orders/"
+      parents: ["Enforcement", "Orders Issued Under"]

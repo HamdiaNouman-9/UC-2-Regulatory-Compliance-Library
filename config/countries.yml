@@ -130,6 +130,7 @@ countries:
     # what doc_path[0] holds.
     - "Qatar Central Bank (QCB)"
 
+  
   "Kenya":
     # Onboarded 2026-10-30 (branch feature/kenya-regulators). Spelled
     # identically in config/sources/cbk_ke.yml and crawler/cbk_ke_crawler.py.
@@ -171,3 +172,28 @@ countries:
     - "National Credit Union Administration (NCUA)"
     - "Consumer Financial Protection Bureau (CFPB)"
     - "Federal Reserve Regulatory Services (FRRS)"
+
+# Onboarded 2026-12-16 (branch feature/pakistan-regulators) with
+  # config/sources/sbp.yml and crawler/sbp_pk_crawler.py, spelled identically
+  # there. The older SBP code (sbp_crawler/ spiders, the sbp.circulars form)
+  # wrote the bare "SBP"; no rows under that name exist in the library.
+  "Pakistan":
+    - "State Bank of Pakistan (SBP)"
+    # Onboarded 2026-12-17 (same branch) with config/sources/nab.yml and
+    # crawler/nab_crawler.py, spelled identically there.
+    - "National Accountability Bureau (NAB)"
+    # Onboarded 2026-12-17 (same branch) with config/sources/fbr.yml and
+    # crawler/fbr_crawler.py, spelled identically there.
+    - "Federal Board of Revenue (FBR)"
+    # Onboarded 2026-12-20/21 (same branch) with config/sources/secp.yml and
+    # crawler/secp_crawler.py (rewritten), spelled identically there.
+    - "Securities and Exchange Commission of Pakistan (SECP)"
+    # Onboarded 2026-12-21 (same branch) with config/sources/fia.yml and
+    # crawler/fia_crawler.py, spelled identically there.
+    - "Federal Investigation Agency (FIA)"
+    # Onboarded 2026-12-21 (same branch) with config/sources/ccp.yml and
+    # crawler/ccp_crawler.py, spelled identically there.
+    - "Competition Commission of Pakistan (CCP)"
+    # Onboarded 2026-12-24 (same branch) with config/sources/srb.yml and
+    # crawler/srb_crawler.py, spelled identically there.
+    - "Sindh Revenue Board (SRB)"

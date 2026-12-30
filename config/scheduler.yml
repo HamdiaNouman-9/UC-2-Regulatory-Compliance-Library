@@ -12,8 +12,11 @@ jobs:
   # --------------------------------------------------------
   # SBP Pipeline
   # --------------------------------------------------------
+  # DISABLED 2026-12-29. This runs the old Scrapy spiders against SBP's old
+  # ASP site, whose pages now answer 404, so it failed every night. SBP is
+  # monitored by monitor_sbp (Pakistan block below).
   sbp_pipeline:
-    enabled: true
+    enabled: false
     trigger: cron
     schedule:
       # Run every day at 2:00 AM (Karachi time)
@@ -26,8 +29,10 @@ jobs:
   # --------------------------------------------------------
   # SECP Pipeline
   # --------------------------------------------------------
+  # Off since 2026-12-21: jobs/secp_job.py drives the old SECPCrawler, which
+  # crawler/secp_crawler.py no longer holds; monitor_secp is the replacement.
   secp_pipeline:
-    enabled: true
+    enabled: false
     trigger: cron
     schedule:
       # Run every day at 3:00 AM (Karachi time)
@@ -353,6 +358,98 @@ jobs:
     schedule:
       day_of_week: 'sun'
       hour: 20
+      minute: 0
+
+  # ---- PAKISTAN (feature/pakistan-regulators) ------------------------------
+  # Order (2026-12-29): cheapest and most predictable first, SBP's long run
+  # last, the rule the US slots state (monitor_fincen, monitor_ffiec): only
+  # one monitor_* job runs at a time (`_run_exclusive`), and a job that
+  # starts while another holds the lock is SKIPPED for the week. Until
+  # 2026-12-29 FBR shared 14:00 with SBP and CCP, SRB and SECP started inside
+  # SBP's ~3.5-hour run, so all four would have skipped every week.
+  # SATURDAY MORNING because monitor_hhs takes Saturday 12:00 with a first
+  # run of up to 4 hours, and monitor_cfpb 18:00. The daily monitor jobs end
+  # with monitor_qfcl at 04:00. Each slot leaves room for the run before it:
+  #   06:00 NAB   ~16 requests, about a minute
+  #   06:10 FIA   ~77 requests, a minute or two
+  #   06:20 SRB   8 page loads, under a minute
+  #   06:30 FBR   ~120 pages and JSON posts + 17 Google Sheet tabs, ~10 min
+  #   06:50 CCP   11 page loads + ~310 HEADs, ~15 min
+  #   07:15 SBP   ~4,840 requests, ~3.5 hours, over by ~10:45
+  # SECP needs a desktop session and has a weekday daytime slot of its own.
+  # Each is DISABLED until its workbook is promoted.
+
+  # NAB (PAKISTAN) — 16 plain requests (6 page loads, 10 HEADs), about a
+  # minute; no desktop session needed.
+  monitor_nab:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 6
+      minute: 0
+
+  # FIA (Pakistan), onboarded 2026-12-21, the crawl is the signal.
+  monitor_fia:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 6
+      minute: 10
+
+  # SRB (Pakistan), onboarded 2026-12-24, the crawl is the signal.
+  monitor_srb:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 6
+      minute: 20
+
+  # Federal Board of Revenue (Pakistan): the crawl is the signal, same as
+  # monitor_nab.
+  monitor_fbr:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 6
+      minute: 30
+
+  # CCP (Pakistan), onboarded 2026-12-21, the crawl is the signal.
+  monitor_ccp:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 6
+      minute: 50
+
+  # SBP (PAKISTAN) — ~4,840 plain requests, about 3.5 hours, nearly all of
+  # it the Circulars listing (one page per circular); no desktop session
+  # needed. Last of the Pakistan jobs, over before monitor_hhs (12:00).
+  # NOT the old sbp_pipeline slot at the top of this file: that one runs the
+  # Scrapy spiders against the old ASP site, whose pages now answer 404.
+  monitor_sbp:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'sat'
+      hour: 7
+      minute: 15
+
+  # SECP (Pakistan), onboarded 2026-12-21, the crawl is the signal, same as
+  # monitor_fbr. Needs a DESKTOP session: the crawl drives a visible Chrome
+  # for about 80 minutes, so a weekday daytime slot: Monday 13:00, when no
+  # other monitor_* job runs (Saturday has no free daytime window after SBP,
+  # Sunday none at all).
+  monitor_secp:
+    enabled: false
+    trigger: cron
+    schedule:
+      day_of_week: 'mon'
+      hour: 13
       minute: 0
 
   # EDB (BAHRAIN) — 72 requests: 8 category pages plus 64 law pages. Every

@@ -310,6 +310,40 @@ CRAWL_AS_SIGNAL = {
     # CBK Kenya joined 2026-10-30 -- two listings plus one HEAD per file, plain
     # requests. See the change_signals.yml entries.
     "Central Bank of Kenya (CBK)": ("cbk_ke", False),
+    # SBP (Pakistan) joined 2026-12-16 -- six listings on the rebuilt
+    # sbp.org.pk, plain requests with a browser User-Agent. The five small
+    # listings are ~140 requests; Circulars alone is ~4,700 (152 listing
+    # pages plus one page per circular, about 3 hours at the pacer). See the
+    # change_signals.yml entries.
+    "State Bank of Pakistan (SBP)": ("sbp", False),
+    # NAB (Pakistan) joined 2026-12-17 -- four pages of nab.gov.pk, plain
+    # requests with a browser User-Agent, 8 page loads and 13 HEADs. See the
+    # change_signals.yml entries.
+    "National Accountability Bureau (NAB)": ("nab", False),
+    # FBR (Pakistan) joined 2026-12-17 -- the Legal Resources menu of
+    # www.fbr.gov.pk, plain requests with a browser User-Agent, about 120
+    # page loads and JSON posts and no file HEADs. See the change_signals.yml
+    # entries.
+    "Federal Board of Revenue (FBR)": ("fbr", False),
+    # SECP (Pakistan) joined 2026-12-21 -- two landing pages of www.secp.gov.pk
+    # read in a headed Chrome (Cloudflare challenges every navigation),
+    # about 31 page loads at 145 s each, no file fetches. See the
+    # change_signals.yml entries.
+    "Securities and Exchange Commission of Pakistan (SECP)": ("secp", False),
+    # FIA (Pakistan) joined 2026-12-21 -- the Laws, SOP & Rules page of
+    # www.fia.gov.pk and its RTI page, plain requests, 3 page loads and one
+    # HEAD per file. See the change_signals.yml entries.
+    "Federal Investigation Agency (FIA)": ("fia", False),
+    # CCP (Pakistan) joined 2026-12-21 -- every page of the THE LAW and
+    # ENFORCEMENT / ORDERS menus of cc.gov.pk, read at run time; plain
+    # requests, 11 page loads and one HEAD per file. See the
+    # change_signals.yml entries.
+    "Competition Commission of Pakistan (CCP)": ("ccp", False),
+    # SRB (Pakistan) joined 2026-12-24 -- eight listings of the Downloads
+    # menu of www.srb.gos.pk (Publications and Judgements added 2026-12-29),
+    # plain requests, eight page loads and no file requests. See the
+    # change_signals.yml entries.
+    "Sindh Revenue Board (SRB)": ("srb", False),
     #: EDB joined 2026-08-19. Every cheaper signal was measured and ruled out —
     #: no ETag, no Last-Modified, no sitemap or robots.txt (both 404), no 304 on
     #: a conditional GET, and a HEAD that returns no Content-Length at all. Full
@@ -1288,6 +1322,106 @@ def _monitor_cbk_ke_impl() -> dict:
     rep = _crawl_into_db("cbk_ke", False)
     logger.info("Central Bank of Kenya (CBK): %s", rep)
     return {"Central Bank of Kenya (CBK)": rep}
+
+
+def monitor_sbp() -> dict:
+    """WEEKLY, AND OFF. State Bank of Pakistan, six listings on the rebuilt
+    sbp.org.pk; the crawl is the signal. About 3 hours, nearly all of it the
+    Circulars listing (one page per circular). Leave the slot disabled until
+    output/workbooks/sbp.xlsx is promoted."""
+    return _run_exclusive("monitor_sbp", _monitor_sbp_impl)
+
+
+def _monitor_sbp_impl() -> dict:
+    rep = _crawl_into_db("sbp", False)
+    logger.info("State Bank of Pakistan (SBP): %s", rep)
+    return {"State Bank of Pakistan (SBP)": rep}
+
+
+def monitor_nab() -> dict:
+    """WEEKLY, AND OFF. National Accountability Bureau (Pakistan), four pages
+    of nab.gov.pk; the crawl is the signal. About a minute: 8 page loads and
+    13 HEADs. Leave the slot disabled until output/workbooks/nab.xlsx is
+    promoted."""
+    return _run_exclusive("monitor_nab", _monitor_nab_impl)
+
+
+def _monitor_nab_impl() -> dict:
+    rep = _crawl_into_db("nab", False)
+    logger.info("National Accountability Bureau (NAB): %s", rep)
+    return {"National Accountability Bureau (NAB)": rep}
+
+
+def monitor_fbr() -> dict:
+    """WEEKLY, AND OFF. Federal Board of Revenue (Pakistan), the Legal
+    Resources menu of www.fbr.gov.pk; the crawl is the signal. A few
+    minutes: about 120 page loads and JSON posts, no file HEADs. Leave the
+    slot disabled until output/workbooks/fbr.xlsx is promoted."""
+    return _run_exclusive("monitor_fbr", _monitor_fbr_impl)
+
+
+def _monitor_fbr_impl() -> dict:
+    rep = _crawl_into_db("fbr", False)
+    logger.info("Federal Board of Revenue (FBR): %s", rep)
+    return {"Federal Board of Revenue (FBR)": rep}
+
+
+def monitor_secp() -> dict:
+    """WEEKLY, AND OFF. Securities and Exchange Commission of Pakistan, the
+    Laws listings and the enforcement orders of www.secp.gov.pk; the crawl
+    is the signal. About 80 minutes in a VISIBLE Chrome window (Cloudflare
+    refuses headless), so the slot needs a desktop session. Leave it
+    disabled until output/workbooks/secp.xlsx is promoted."""
+    return _run_exclusive("monitor_secp", _monitor_secp_impl)
+
+
+def _monitor_secp_impl() -> dict:
+    rep = _crawl_into_db("secp", False)
+    logger.info("Securities and Exchange Commission of Pakistan (SECP): %s", rep)
+    return {"Securities and Exchange Commission of Pakistan (SECP)": rep}
+
+
+def monitor_fia() -> dict:
+    """WEEKLY, AND OFF. Federal Investigation Agency (Pakistan), the Laws,
+    SOP & Rules and RTI pages of www.fia.gov.pk; the crawl is the signal.
+    A minute or two: 3 page loads and one HEAD per file. Leave the slot
+    disabled until output/workbooks/fia.xlsx is promoted."""
+    return _run_exclusive("monitor_fia", _monitor_fia_impl)
+
+
+def _monitor_fia_impl() -> dict:
+    rep = _crawl_into_db("fia", False)
+    logger.info("Federal Investigation Agency (FIA): %s", rep)
+    return {"Federal Investigation Agency (FIA)": rep}
+
+
+def monitor_ccp() -> dict:
+    """WEEKLY, AND OFF. Competition Commission of Pakistan, the THE LAW
+    and ENFORCEMENT / ORDERS menus of cc.gov.pk, every item read at run
+    time; the crawl is the signal. A few minutes: 11 page loads and one
+    HEAD per file (about 310). Leave the slot disabled until
+    output/workbooks/ccp.xlsx is promoted."""
+    return _run_exclusive("monitor_ccp", _monitor_ccp_impl)
+
+
+def _monitor_ccp_impl() -> dict:
+    rep = _crawl_into_db("ccp", False)
+    logger.info("Competition Commission of Pakistan (CCP): %s", rep)
+    return {"Competition Commission of Pakistan (CCP)": rep}
+
+
+def monitor_srb() -> dict:
+    """WEEKLY, AND OFF. Sindh Revenue Board, six listings of the Downloads
+    menu of www.srb.gos.pk; the crawl is the signal. Six page loads, under
+    a minute. Leave the slot disabled until output/workbooks/srb.xlsx is
+    promoted."""
+    return _run_exclusive("monitor_srb", _monitor_srb_impl)
+
+
+def _monitor_srb_impl() -> dict:
+    rep = _crawl_into_db("srb", False)
+    logger.info("Sindh Revenue Board (SRB): %s", rep)
+    return {"Sindh Revenue Board (SRB)": rep}
 
 
 def monitor_edb() -> dict:

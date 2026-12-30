@@ -1,0 +1,177 @@
+# State Bank of Pakistan (SBP) -- Pakistan
+#
+# Onboarded 2026-12-16 on branch feature/pakistan-regulators, over the site
+# rebuilt in 2025. The older SBP code in this repo targets the old ASP site:
+# the Scrapy spiders under sbp_crawler/ (start pages now 404 or redirected),
+# the form dynamic_crawler/hints/sbp.circulars.yml (the old /circulars/
+# listing; measured 4,160 rows on 2026-08-02) and site_runners/sbp_laws_regs.py
+# (a standalone runner, not in the pipeline). None of them is used here.
+#
+# Shape (user, 2026-12-16: these six listings; 2026-12-17: placed where the
+# site's own menu puts them, as CBE and CBJ follow their sites' chains).
+# The header item LAWS & REGULATIONS holds the laws-regulations page
+# (headings Laws, Regulations, Guidelines) and the Circulars and
+# Notifications items; Regulatory Returns is a footer link with no parent.
+# The manual library's branches (Circulars, Circulars/Notifications, Laws &
+# Regulations, 5- Laws Acts and Ordinances, 6- Rules Regulations and
+# Guidelines, AML/CFT, Islamic Banking Department, single acts) all land in
+# these six; they were the old site's menu.
+#
+#   SBP
+#     |- Laws & Regulations
+#     |      |- Laws                 19 rows   /laws-regulations, data-type=laws
+#     |      |- Regulations          24 rows   same page, data-type=regulations
+#     |      |      |- Foreign Exchange Manual/   the one nested page's 29 chapters
+#     |      |- Guidelines           34 rows   same page, data-type=guidelines;
+#     |      |      |- <nested page>/            7 nested pages' own files
+#     |      |- Circulars         4,556 rows  /circulars, 30 a page, 153 pages,
+#     |      |                                leaf "reference - title"
+#     |      |- Notifications       107 rows   /notification, from notification.json
+#     |- Regulatory Returns   10 rows   /regulatory-returns, one per department
+#     |- Our Operations                  7 areas (compliance set, user 2026-12-17)
+#     |      |- <Area>/<Sub-page>/<Section>   one HTML row per page section,
+#     |                                      its files in a subfolder
+#   Regulations also holds a Prudential Regulations/ subfolder: the 14 rows
+#   whose data-search carries that group (user, 2026-12-17).
+#
+# Measured 2026-12-16 from one cached copy of each page (see the crawler's
+# docstring for the per-listing shape):
+#   plain GET with a browser User-Agent: 200 on every page; a bare User-Agent
+#     gets "Access Denied" from the firewall (robots.txt); HEAD on a file
+#     answers 403, a one-byte ranged GET answers 206 with Last-Modified and
+#     the full length -- that is the file stamp.
+#   Gazette Notifications and Licensing Guidelines are filter values on the
+#     laws page with no rows today.
+#   8 guideline rows link to /circulars/... pages and are stored once, under
+#     Circulars (user, 2026-12-16).
+#   2 laws link out to pakistancode.gov.pk ("being updated"): stored as rows,
+#     not fetched, hash url|title.
+#   The "Our Operations" area pages (10 areas: Shariah Governance Framework,
+#     DFS Legal & Regulatory Framework, Resolution Framework ...) are NOT in
+#     this config; the user asked to measure them later.
+#
+# Cost: Laws+Regulations+Guidelines = 3 page GETs + ~15 nested pages + ~110
+# file stamps. Notifications = 1 GET. Returns = 1 GET. Circulars = 152
+# listing pages + ~4,560 circular pages, about 3 hours at the pacer's
+# 1.5-3.5 s; run it once in full with `max_pages` unset, after a test run
+# with `max_pages: 2` has been read.
+# A circular slug with a dot in it (f.e-circular-no-13-of-2001, 51 of them
+# in the first 3,900 requests, measured 2026-12-16) answers 403 "Access
+# Denied" from the firewall while the site stays open; the same slug with a
+# trailing slash answers 200. The crawler asks that way on a 403 and keeps
+# the listing's URL as document_url (extra_meta.fetched_url has the other).
+#
+# MEASURED 2026-12-16, five small listings, three exports (12:18, 12:37,
+# 12:47): 250 rows each -- Laws 19, Regulations 53 (24 + the FE Manual's 29
+# chapters), Guidelines 61 (34 listing rows, 7 of them circulars left to the
+# Circulars listing, 1 duplicate, plus 8 nested pages' 35 files), Notifications
+# 107 (98 HTML, 9 PDF), Regulatory Returns 10. 136 requests, ~4 minutes.
+# `check` verdict OK each time.
+#   12 weak hashes, all in Guidelines and all the site's doing: two CPIS .XLS
+#     files the front refuses (403 to every GET; the PDF beside them answers),
+#     and the Reporting Guidelines page's 10 chapter links, which answer a web
+#     page because the files are gone. Listed on the site, so rows; stated in
+#     extra_meta.hash_basis.
+#   HTTP 503 x3 in a row at 12:24, three minutes after the first export had
+#     downloaded 72 PDFs with four workers; the same page answered 200 two
+#     minutes later. The crawler now waits 45 s and retries a 503 once, and
+#     exports run with DOC_MAX_WORKERS=1. A paced run was never refused.
+#
+# The regulator string below is what doc_path[0] and regulations.regulator
+# hold; config/countries.yml lists it under Pakistan with the same spelling.
+
+regulator: "State Bank of Pakistan (SBP)"
+owner: Abeer
+
+sources:
+
+  - name: "Laws"
+    mode: custom
+    crawler_class: "crawler.sbp_pk_crawler.StateBankPakistanCrawler"
+    init_kwargs:
+      listing: "laws"
+      seed_url: "https://www.sbp.org.pk/laws-regulations"
+      parents: ["Laws & Regulations"]
+      menu_read_elsewhere:
+        - "https://www.sbp.org.pk/circulars"
+        - "https://www.sbp.org.pk/notification"
+
+  - name: "Regulations"
+    mode: custom
+    crawler_class: "crawler.sbp_pk_crawler.StateBankPakistanCrawler"
+    init_kwargs:
+      listing: "regulations"
+      seed_url: "https://www.sbp.org.pk/laws-regulations"
+      parents: ["Laws & Regulations"]
+
+  - name: "Guidelines"
+    mode: custom
+    crawler_class: "crawler.sbp_pk_crawler.StateBankPakistanCrawler"
+    init_kwargs:
+      listing: "guidelines"
+      seed_url: "https://www.sbp.org.pk/laws-regulations"
+      parents: ["Laws & Regulations"]
+
+  - name: "Circulars"
+    mode: custom
+    crawler_class: "crawler.sbp_pk_crawler.StateBankPakistanCrawler"
+    init_kwargs:
+      listing: "circulars"
+      seed_url: "https://www.sbp.org.pk/circulars"
+      parents: ["Laws & Regulations"]
+      # Unset for the full run. 2 = a 60-row test run that proves the shape.
+      # max_pages: 2
+
+  - name: "Notifications"
+    mode: custom
+    crawler_class: "crawler.sbp_pk_crawler.StateBankPakistanCrawler"
+    init_kwargs:
+      listing: "notifications"
+      seed_url: "https://www.sbp.org.pk/notification"
+      # The file the page's script reads; the page itself does not name it.
+      data_url: "https://www.sbp.org.pk/assets/dt_collection_75160/notification.json"
+      parents: ["Laws & Regulations"]
+
+  - name: "Regulatory Returns"
+    mode: custom
+    crawler_class: "crawler.sbp_pk_crawler.StateBankPakistanCrawler"
+    init_kwargs:
+      listing: "returns"
+      seed_url: "https://www.sbp.org.pk/regulatory-returns"
+
+  # Our Operations: every area of the header mega-menu is read unless left
+  # out; a menu area in neither list is read and reported in the run's
+  # warnings, so a new one is not missed. Sub-pages come from the menu.
+  # left_out (user, 2026-12-17 and 2026-12-23) takes a page URL, a
+  # page#site-id, or "page URL | section heading" for sections the site
+  # gives no id; an entry that matches nothing is warned about.
+  - name: "Our Operations"
+    mode: custom
+    crawler_class: "crawler.sbp_pk_crawler.StateBankPakistanCrawler"
+    init_kwargs:
+      listing: "operations"
+      seed_url: "https://www.sbp.org.pk/our-operations"
+      areas:
+        - "https://www.sbp.org.pk/our-operations/banking-regulation-and-supervision"
+        - "https://www.sbp.org.pk/our-operations/financial-stability"
+        - "https://www.sbp.org.pk/our-operations/financial-market"
+        - "https://www.sbp.org.pk/our-operations/digital-financial-services"
+        - "https://www.sbp.org.pk/our-operations/financial-inclusion"
+        - "https://www.sbp.org.pk/our-operations/islamic-banking"
+        - "https://www.sbp.org.pk/our-operations/consumer-protection"
+      left_out:
+        # Areas (user, 2026-12-17): policy, banknotes, schemes.
+        - "https://www.sbp.org.pk/our-operations/monetary-policy"
+        - "https://www.sbp.org.pk/our-operations/rupay-ko-pehchano"
+        - "https://www.sbp.org.pk/our-operations/initiatives"
+        # Market data and descriptive sections (user, 2026-12-23).
+        - "https://www.sbp.org.pk/our-operations/financial-market/financial-market-data"
+        - "https://www.sbp.org.pk/our-operations/financial-market#list-of-pdsppdsspds-fy26"
+        - "https://www.sbp.org.pk/our-operations/financial-market#investpak"
+        - "https://www.sbp.org.pk/our-operations/financial-stability#financial-stability-assessments"
+        - "https://www.sbp.org.pk/our-operations/payments-ecosystem-and-infrastructure#payment-systems-statistics"
+        - "https://www.sbp.org.pk/our-operations/innovation-hub"
+        - "https://www.sbp.org.pk/our-operations/financial-inclusion | Pakistan Financial Literacy Week"
+        - "https://www.sbp.org.pk/our-operations/islamic-banking | Islamic Banking Bulletin (IBB)"
+        - "https://www.sbp.org.pk/our-operations/islamic-banking | Islamic Banking Data"
+        - "https://www.sbp.org.pk/our-operations/islamic-banking | Survey on Knowledge, Attitude and Practices of Islamic Banking in Pakistan"

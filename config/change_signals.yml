@@ -1587,6 +1587,295 @@ sources:
 
     confirm: false
 
+  # SBP (PAKISTAN), added 2026-12-16. `crawl` for all six listings; each file
+  # row's hash carries Last-Modified and length from a one-byte ranged GET, so
+  # a file replaced behind an unchanged link is caught; each page row hashes
+  # its visible text. Measured 2026-12-16 on the five small listings: 140
+  # requests, ~4 minutes, three consecutive exports with the same rows.
+  #
+  # THE ALTERNATIVES, MEASURED:
+  #   stored-inventory  HEAD on a file answers 403 at the Cloudflare front
+  #                     (GET with Range answers 206), so a HEAD sweep would read
+  #                     every file as refused. And it would be ~4,700 requests
+  #                     for Circulars against the same number for the crawl.
+  #   sitemap           not measured: robots.txt answers "Access Denied" to a
+  #                     bare client and the site names no feed.
+  #   crawl             chosen. Circulars is the cost: 152 listing pages plus
+  #                     one page per circular (~4,560), about 3 hours at the
+  #                     pacer's 1.5-3.5 s. New circulars appear at the top of
+  #                     page 1, so a cheaper weekly signal would be the first
+  #                     few listing pages -- NOT done, because a partial crawl
+  #                     reads the unseen rows as `disappeared` (MONITORING.md
+  #                     §2). Stated, not hidden.
+  # Slot disabled; source_system must match config/sources/sbp.yml.
+  - regulator: "State Bank of Pakistan (SBP)"
+    source_system: "Laws"
+    signal: crawl
+    confirm: false
+
+  - regulator: "State Bank of Pakistan (SBP)"
+    source_system: "Regulations"
+    signal: crawl
+    confirm: false
+
+  - regulator: "State Bank of Pakistan (SBP)"
+    source_system: "Guidelines"
+    signal: crawl
+    confirm: false
+
+  - regulator: "State Bank of Pakistan (SBP)"
+    source_system: "Circulars"
+    signal: crawl
+    confirm: false
+
+  - regulator: "State Bank of Pakistan (SBP)"
+    source_system: "Notifications"
+    signal: crawl
+    confirm: false
+
+  - regulator: "State Bank of Pakistan (SBP)"
+    source_system: "Regulatory Returns"
+    signal: crawl
+    confirm: false
+
+  # Our Operations (added 2026-12-17; rebuilt 2026-12-23): every area of the
+  # header menu not left out in sbp.yml (seven today) and their sub-pages,
+  # one HTML row per page section plus the section's files; about 23 page
+  # loads and 75 ranged file GETs a run. No feed, no date on the pages. A new
+  # area, laws-page type or LAWS & REGULATIONS menu page is read by the
+  # crawl and named in the run's warnings, so `crawl` also finds sections
+  # the site adds.
+  - regulator: "State Bank of Pakistan (SBP)"
+    source_system: "Our Operations"
+    signal: crawl
+    confirm: false
+
+  # NAB (PAKISTAN), added 2026-12-17. `crawl` for all four pages: 6 page
+  # loads and 10 HEADs a run, about a minute. Each file row's hash carries
+  # Last-Modified and length from a HEAD; the one page row hashes its
+  # visible text.
+  #
+  # THE ALTERNATIVES, MEASURED 2026-12-17:
+  #   stored-inventory  WORKS on the files: HEAD answers 200 with Last-Modified
+  #                     (no ETag), and a conditional GET answers 304. But it is
+  #                     13 HEADs, the crawl is those HEADs plus 8 page loads
+  #                     (2026-12-21 rebuild), and only the page loads can see
+  #                     a new post, viewer, link or menu item. Nothing to save.
+  #   pages             nothing cheaper: Cache-Control no-store, no ETag, no
+  #                     Last-Modified, a conditional GET answers 200 in full.
+  #   feed              /category/public-information/feed/ is RSS with one item
+  #                     per post (2 today, pubDate each) and carries ETag and
+  #                     Last-Modified. It sees a new Public Information post
+  #                     and nothing else: not a replaced PDF behind a post, not
+  #                     Complaints, NAO or Downloads. The sitemap
+  #                     (wp-sitemap.xml) lists posts with lastmod; its pages
+  #                     part answers 404. Neither covers the four pages, so
+  #                     neither is the signal.
+  #   REST API          /wp-json/ is open. NOT USED: its media listing exposes
+  #                     complainants' personal uploads. Pages only.
+  # Slot disabled; source_system must match config/sources/nab.yml.
+  - regulator: "National Accountability Bureau (NAB)"
+    source_system: "Public Information"
+    signal: crawl
+    confirm: false
+
+  - regulator: "National Accountability Bureau (NAB)"
+    source_system: "Complaints"
+    signal: crawl
+    confirm: false
+
+  - regulator: "National Accountability Bureau (NAB)"
+    source_system: "NAO"
+    signal: crawl
+    confirm: false
+
+  - regulator: "National Accountability Bureau (NAB)"
+    source_system: "Downloads"
+    signal: crawl
+    confirm: false
+
+  # ---- Federal Board of Revenue (FBR), Pakistan ---------------------------
+  # Onboarded 2026-12-17. `crawl` IS the cheap question here: the crawler
+  # reads about 120 pages and JSON posts and no file (a few minutes at the
+  # pacer), and the JSON tables behind the SRO and Orders pages (POST
+  # /Home/LoadSROs, /Home/ShowOrdersFiltered) carry every row with its
+  # date. Measured 2026-12-17:
+  #   pages             Cache-Control: private, no ETag, no Last-Modified; a
+  #                     conditional GET answers 200 -- no validator.
+  #   sitemap.xml       500 URLs, every lastmod 2019-07-15 -- stale.
+  #   robots.txt        404.
+  #   files             download1.fbr.gov.pk answers HEAD with Last-Modified
+  #                     and ETag, but there are 8,100 of them (six hours at
+  #                     the pacer), and most uploads carry a timestamp in
+  #                     their name, so a replaced file is a new URL the
+  #                     crawl sees anyway.
+  #   Updates box       the home page's "Updates" (2026-12-22): the five
+  #                     newest documents only, so it cannot replace the
+  #                     crawl; it is read inside it instead (SROs and
+  #                     Orders sources, one home page load each): an item
+  #                     no table holds is a warning and a row. On
+  #                     2026-12-21 Sales Tax General Orders 43 and 44 of
+  #                     2026 were only there.
+  #   Google Sheet      the "Chronological and Subject Wise Grouping of ST
+  #                     SROs" page embeds a published Google Sheet
+  #                     (2026-12-22): its tab list and each tab (16) are
+  #                     read inside the crawl, 17 requests to
+  #                     docs.google.com; each tab a row hashed on its
+  #                     table, so an edited line moves the hash.
+  # Slot disabled; source_system must match config/sources/fbr.yml.
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "Acts"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "Ordinance"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "Rules"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "SROs / Notifications"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "Orders / Circulars"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "Tax Forms"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "Publication / Brochures"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Board of Revenue (FBR)"
+    source_system: "Taxpayers Audit"
+    signal: crawl
+    confirm: false
+
+  # ---- Securities and Exchange Commission of Pakistan (SECP) --------------
+  # Onboarded 2026-12-20/21. `crawl` is the only question the site answers:
+  # Cloudflare challenges every navigation, so no HEAD, conditional GET,
+  # feed or sitemap can be asked; a headed Chrome reads the two landing
+  # pages and their sections (31 navigations at about 145 s each, roughly 80 minutes). A file row's
+  # hash is url|title|date (files are not fetched), so the crawl sees new,
+  # removed, renamed and re-dated documents and not an edit inside a PDF.
+  # See docs/secp_onboarding_2026-12-20.md.
+
+  # Rebuilt 2026-12-23: two sources, one per landing page; a new Laws menu
+  # item is read by the crawl and named in its warnings.
+  - regulator: "Securities and Exchange Commission of Pakistan (SECP)"
+    source_system: "Laws"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Securities and Exchange Commission of Pakistan (SECP)"
+    source_system: "Orders Issued Under"
+    signal: crawl
+    confirm: false
+
+  # ---- Federal Investigation Agency (FIA), Pakistan ------------------------
+  # Onboarded 2026-12-21. One source per landing page (Laws, SOP & Rules; the
+  # RTI page); every box on a page is a subfolder found at run time. The
+  # pages send Cache-Control: no-store and no validators, so no conditional
+  # GET. A HEAD per file gives Last-Modified and length, which a
+  # stored-inventory sweep could use, but it is blind to a new link or a new
+  # box; the crawl reads the pages and HEADs every file (about 77 requests,
+  # a minute or two), so the crawl is the signal.
+
+  - regulator: "Federal Investigation Agency (FIA)"
+    source_system: "Laws, SOP & Rules"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Federal Investigation Agency (FIA)"
+    source_system: "Information (RTI Act 2017)"
+    signal: crawl
+    confirm: false
+
+  # ---- Competition Commission of Pakistan (CCP), Pakistan -----------------
+  # Onboarded 2026-12-21. Two sources, the header menus THE LAW and
+  # ENFORCEMENT / ORDERS: every page under a menu is a folder found at run
+  # time (7 and 2 read on 2026-12-21), every h2 heading or accordion fold
+  # (the year of All Orders) a subfolder. Measured 2026-12-21: the pages send
+  # Cache-Control: no-store and no validators, so no conditional GET; files
+  # answer HEAD with Last-Modified and length (order PDFs after a redirect
+  # from http to https), which a stored-inventory sweep could use, but it is
+  # blind to a new row, heading or menu item; the crawl reads the home page
+  # twice and nine item pages and HEADs every file (11 page loads, about 310
+  # HEADs, a few minutes), so the crawl is the signal.
+
+  - regulator: "Competition Commission of Pakistan (CCP)"
+    source_system: "The Law"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Competition Commission of Pakistan (CCP)"
+    source_system: "Enforcement / Orders"
+    signal: crawl
+    confirm: false
+
+  # ---- Sindh Revenue Board (SRB), Pakistan --------------------------------
+  # Onboarded 2026-12-24. One source per listing of the Downloads menu (six
+  # on the user's sheet; Publications and Judgements added 2026-12-29, so
+  # eight page loads); each listing is one table with every row in its
+  # HTML, so one GET reads it whole. Measured 2026-12-24: plain GET, no
+  # challenge; files answer HEAD with Content-Length only (no ETag, no
+  # Last-Modified), so a stored-inventory sweep has no validator to compare
+  # and a conditional GET none to send; the crawl (six page loads, no file
+  # requests) sees a new row, a changed row and a new menu item, so the
+  # crawl is the signal.
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Acts, Rules & Amendments"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Notifications"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Restorations"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Suspensions"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Forms"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Circulars"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Publications"
+    signal: crawl
+    confirm: false
+
+  - regulator: "Sindh Revenue Board (SRB)"
+    source_system: "Judgements"
+    signal: crawl
+    confirm: false
+
   # ---- United States -----------------------------------------------------
   # FEMA / NFIP (United States). `crawl` is NOT the fallback it usually is here
   # -- it is the CHEAPEST question available, on the PDPA precedent above: the
