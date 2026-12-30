@@ -1,7 +1,7 @@
 import os
 import logging
 import re
-from typing import Dict, Tuple, List
+from typing import Dict, Tuple, List, Optional
 from PIL import Image
 import pytesseract
 import platform
@@ -83,8 +83,13 @@ class OCRProcessor:
         return bool(OCR_AVAILABLE and OCRProcessor.ocr_langs())
 
     @staticmethod
-    def extract_text_from_pdf_smart(pdf_path: str) -> Tuple[str, Dict]:
+    def extract_text_from_pdf_smart(pdf_path: str,
+                                    remove_hidden: Optional[bool] = None) -> Tuple[str, Dict]:
         """
+        `remove_hidden` (CHG-042): None follows HIDDEN_TEXT_MODE (default
+        review: hidden text is counted and kept); the orchestrator passes
+        hidden_text.should_remove(url) for the file it downloaded.
+
         Smart PDF extraction:
         1. Open PDF
         2. Try native text extraction on first few pages
@@ -117,13 +122,17 @@ class OCRProcessor:
         # duplicate, not hidden text (producers draw ghost pages off-page).
         # The scanned/OCR paths above and below are untouched: an OCR layer
         # is invisible text by design and must be read.
-        from processor.hidden_text import pdf_visible_pool, visible_pdf_page_text
+        from processor.hidden_text import (pdf_visible_pool, visible_pdf_page_text,
+                                           removal_mode, action_label)
+        # CHG-042: removed only when asked; otherwise counted and kept.
+        remove = (removal_mode() == "remove") if remove_hidden is None else bool(remove_hidden)
         visible_pool = pdf_visible_pool(pdf_doc)
-        hidden = {'removed_chars': 0, 'duplicate_chars': 0, 'reasons': {}, 'samples': []}
+        hidden = {'removed_chars': 0, 'duplicate_chars': 0, 'reasons': {}, 'samples': [],
+                  'action': action_label(remove)}
 
         for page_num in range(total_pages):
             page = pdf_doc[page_num]
-            vt = visible_pdf_page_text(page, known_visible=visible_pool)
+            vt = visible_pdf_page_text(page, known_visible=visible_pool, keep_hidden=not remove)
             text = vt.text
             if vt.removed_chars or vt.duplicate_chars:
                 hidden['removed_chars'] += vt.removed_chars
@@ -133,8 +142,8 @@ class OCRProcessor:
                 if len(hidden['samples']) < 3:
                     hidden['samples'] += [list(s) for s in vt.samples[:3 - len(hidden['samples'])]]
                 if vt.removed_chars:
-                    logger.info(f"Page {page_num + 1}: {vt.removed_chars} hidden chars removed "
-                                f"({', '.join(vt.reasons)})")
+                    logger.info(f"Page {page_num + 1}: {vt.removed_chars} hidden chars "
+                                f"{action_label(remove)} ({', '.join(vt.reasons)})")
 
             # Check 1: Is this page useful?
             if OCRProcessor._is_bad_page(text):

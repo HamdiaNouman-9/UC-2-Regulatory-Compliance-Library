@@ -20,6 +20,11 @@ SHEETS (mirroring the real tables)
     processing_log          one row per step, per document
     run_history             row_count + inventory_hash per run (the monitoring gate)
 
+    hidden_text_review      CHG-039, built at save() from extra_meta, not a table:
+                            every file that hid text and every injection-guard
+                            hit, with a blank decision column for a reviewer.
+                            Never promoted and never read back.
+
 WHAT IT DOES NOT DO
     The requirement-matching corpus reads (`get_all_compliance_requirements`,
     `get_all_demo_controls`, `get_all_demo_kpis`) return EMPTY. There is no
@@ -491,6 +496,11 @@ class ExcelRepo:
             for name, rows in self.t.items():
                 df = pd.DataFrame(rows or [{"(empty)": ""}])
                 df.to_excel(xl, sheet_name=name[:31], index=False)
+            review = self.hidden_text_review()
+            pd.DataFrame(review or [{"(empty)": "nothing to review"}]).to_excel(
+                xl, sheet_name=REVIEW_SHEET, index=False)
+            if review:
+                logger.info("ExcelRepo: %d item(s) for hidden-text review", len(review))
         # Anything too long for a cell, in full. Written only when something
         # actually overflowed, so most runs produce no sidecar at all.
         if _OVERFLOW:
@@ -501,8 +511,61 @@ class ExcelRepo:
         logger.info("ExcelRepo wrote %s", self.out_path)
         return self.out_path
 
+    def hidden_text_review(self) -> List[dict]:
+        """CHG-039: one row per file that hid text, and one per injection-guard
+        hit, for a person to mark keep or drop. Pages that merely hid text are
+        left out: collapsed menus and tabs make that most pages on most sites.
+        CHG-042: `action` says what happened to the text. "kept for review"
+        (the default) means it is still in the model's copy; to remove it
+        after review, add the file_url (or the page's document_url) to
+        config/hidden_text_review.yml. The decision column is the
+        reviewer's note of that choice; nothing reads it."""
+        out: List[dict] = []
+        for r in self.t["regulations"]:
+            try:
+                meta = r.get("extra_meta") or {}
+                if isinstance(meta, str):
+                    meta = json.loads(meta)
+            except Exception:
+                continue
+            base = {"id": r.get("id"), "source_system": r.get("source_system"),
+                    "title": r.get("title"), "document_url": r.get("document_url"),
+                    "doc_path": r.get("doc_path")}
+            for f in ((meta.get("hidden_text") or {}).get("files") or []):
+                out.append({**base, "flag": "file hid text",
+                            "file": f.get("file"), "file_url": f.get("url"),
+                            "hidden_chars": f.get("removed_chars"),
+                            "action": f.get("action", "removed"),
+                            "duplicate_chars": f.get("duplicate_chars"),
+                            "reasons": _short(f.get("reasons")),
+                            "samples": _short(f.get("samples")),
+                            "guard": "", "decision": "", "reviewer_note": ""})
+            g = meta.get("injection_guard")
+            if g:
+                out.append({**base, "flag": f"injection guard ({g.get('mode', '?')})",
+                            "file": "", "file_url": "",
+                            "hidden_chars": "", "action": "", "duplicate_chars": "",
+                            "reasons": _short(g.get("reasons")),
+                            # the phrase hits, else what the page hid
+                            "samples": _short(g.get("hits") or (
+                                (meta.get("hidden_text") or {}).get("page") or {}).get("samples")),
+                            "guard": _short(g.get("hidden")),
+                            "decision": "", "reviewer_note": ""})
+        return out
+
     def counts(self) -> dict:
         return {k: len(v) for k, v in self.t.items()}
+
+
+REVIEW_SHEET = "hidden_text_review"
+
+
+def _short(v, limit: int = 1000) -> str:
+    """A JSON value as cell text, cut to stay readable."""
+    if v in (None, "", [], {}):
+        return ""
+    t = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, default=str)
+    return t if len(t) <= limit else t[:limit] + " ..."
 
 
 __all__ = ["ExcelRepo"]

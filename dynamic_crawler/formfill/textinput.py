@@ -33,7 +33,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
 
-from processor.hidden_text import strip_hidden_html   # CHG-006; pure, no I/O
+from processor.hidden_text import strip_hidden_html, should_remove, action_label   # CHG-006, CHG-042
 
 # Matches orchestrator.py's MIN_TEXT_LEN. Kept as a parameter so the two cannot
 # drift silently: the caller passes its own value in.
@@ -134,13 +134,16 @@ class Decision:
     def __str__(self) -> str:
         if self.skip:
             return f"SKIP — {self.reason}"
-        hidden = (f", {self.hidden_text['removed_chars']:,} hidden chars removed"
-                  if self.hidden_text else "")
+        hidden = ""
+        if self.hidden_text:                       # CHG-042: removed or kept
+            verb = "removed" if self.hidden_text.get("action", "removed") == "removed" else "kept for review"
+            hidden = f", {self.hidden_text['removed_chars']:,} hidden chars {verb}"
         return (f"ANALYSE {'+'.join(self.sources)} ({len(self.text or ''):,} chars{hidden}) "
                 f"— {self.reason}")
 
 
-def prepare_page(document_html: str, content_text: str) -> Tuple[str, str, Optional[dict]]:
+def prepare_page(document_html: str, content_text: str,
+                 url: Optional[str] = None) -> Tuple[str, str, Optional[dict]]:
     """CHG-006: the reader's view of the page, for every path that hands a
     stored page to a model -- decide() below for crawls, and the API's
     re-analysis runner (apis/pipeline_api.py), which reads the stored row
@@ -150,13 +153,22 @@ def prepare_page(document_html: str, content_text: str) -> Tuple[str, str, Optio
     something, the markup comes back pruned, content_text comes back empty
     (it was flattened from the same page and may carry the hidden words) and
     hidden_meta holds VisibleText.as_meta(). Otherwise all three are exactly
-    what went in and hidden_meta is None."""
+    what went in and hidden_meta is None.
+
+    CHG-042: the pruning above happens only when should_remove(url) says so
+    (a person listed the page after review, or HIDDEN_TEXT_MODE=remove).
+    Otherwise the page comes back exactly as it went in, and hidden_meta
+    still carries the counts, with action "kept for review"."""
     if not (document_html and document_html.strip()):
         return document_html, content_text, None
     pruned, hv = strip_hidden_html(document_html)
     if not hv.removed_chars:
         return document_html, content_text, None
-    return pruned, "", hv.as_meta()
+    remove = should_remove(url)
+    meta = {**hv.as_meta(), "action": action_label(remove)}
+    if not remove:
+        return document_html, content_text, meta
+    return pruned, "", meta
 
 
 def decide(
@@ -195,7 +207,7 @@ def decide(
     # 4 of 36,312 rows). When nothing is hidden -- 42,353 of 42,448 stored
     # pages -- the choice below is exactly what it was, so the analysis input
     # and its hash do not move.
-    document_html, content_text, hidden_meta = prepare_page(document_html, content_text)
+    document_html, content_text, hidden_meta = prepare_page(document_html, content_text, document_url)
     dec = _decide(document_html=document_html, content_text=content_text,
                   document_url=document_url, attachment_url=attachment_url,
                   attachment_urls=attachment_urls, fetch_file_text=fetch_file_text,

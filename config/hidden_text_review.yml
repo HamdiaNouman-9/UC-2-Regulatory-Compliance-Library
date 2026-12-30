@@ -1,0 +1,9 @@
+# CHG-042. Hidden text found in a file or page stays in the model's copy and
+# is listed on the export's hidden_text_review sheet. It is removed ONLY for
+# the URLs below, each added after a person opened the file and decided.
+# A file URL is matched as the file_url column shows it; a page by its
+# document_url. Set HIDDEN_TEXT_MODE=remove to remove everywhere instead.
+remove:
+  # SRB, UNIT-13 (2017-07-25): a names list in about 3 pt print, 55,502
+  # characters. Decision (user, 2026-12-27): leave it out of the model's copy.
+  - url: https://www.srb.gos.pk/srb/wp-content/uploads/2020/07/25-07-2017-compressed-1.pdf

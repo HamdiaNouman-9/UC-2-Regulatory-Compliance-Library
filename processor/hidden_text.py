@@ -31,29 +31,89 @@ WHAT IS HIDDEN, pages (the register's list, nothing more)
 WHAT IS HIDDEN, PDFs (the register's list, nothing more)
     a span under PT_MIN points; a span whose box lies outside the page; a
     span whose colour is within COLOUR_TOL of the background drawn under it
-    (white by default, a filled rectangle when one sits under the span; an
+    (white by default, a filled rectangle when one sits under the span -- each
+    rectangle of a drawing made only of rectangles, CHG-041; an
     image under the span means the background is unknown and the span is
     kept). Render mode is deliberately NOT a criterion: an OCR layer over a
     scanned page is invisible text and is the only text that page has.
 
 The text layout follows what the callers already produced: block text for
 html, PyMuPDF's lines-and-blocks for PDFs.
+
+WHAT HAPPENS TO IT (CHG-042)
+    Detection can be wrong (a rotated page, an OCR layer set in a tiny font),
+    so nothing is removed on detection alone. HIDDEN_TEXT_MODE:
+      review (default) -- the text stays in the model's copy and is counted
+                          and flagged; it is removed only for a file or page
+                          a person listed in config/hidden_text_review.yml.
+      remove           -- removed wherever found (CHG-006 as first built).
+    should_remove(url) is the one place callers ask.
 """
 from __future__ import annotations
 
+import logging
+import os
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
 
+logger = logging.getLogger(__name__)
+
 __all__ = ["VisibleText", "strip_hidden_html", "visible_html_text", "visible_pdf_page_text",
-           "pdf_visible_pool", "PT_MIN", "FONT_PX_MIN", "COLOUR_TOL", "OFFSCREEN_PX"]
+           "pdf_visible_pool", "PT_MIN", "FONT_PX_MIN", "COLOUR_TOL", "OFFSCREEN_PX",
+           "removal_mode", "reviewed_removals", "should_remove", "action_label"]
 
 PT_MIN = 4.0          # PDF: a span smaller than this is not readable
 FONT_PX_MIN = 2.0     # HTML inline font-size below this (px) is not readable
 COLOUR_TOL = 0.08     # PDF: max per-channel distance (0..1) to count as background
 OFFSCREEN_PX = 1000   # HTML: left/top/text-indent at or beyond -this is off screen
 SAMPLE_LIMIT = 8      # how many removed snippets to keep
+
+#: CHG-042: files and pages a person reviewed and decided to drop hidden text from.
+REVIEW_FILE = Path(__file__).resolve().parent.parent / "config" / "hidden_text_review.yml"
+_REVIEWED: Tuple[Optional[float], frozenset] = (None, frozenset())
+
+
+def removal_mode() -> str:
+    """'review' (the default, also for any unknown value) or 'remove'."""
+    m = (os.getenv("HIDDEN_TEXT_MODE") or "review").strip().lower()
+    return m if m in ("review", "remove") else "review"
+
+
+def reviewed_removals() -> frozenset:
+    """The URLs under `remove:` in REVIEW_FILE. A missing or unreadable file
+    means none: when in doubt, nothing is removed."""
+    global _REVIEWED
+    try:
+        mtime = REVIEW_FILE.stat().st_mtime
+    except OSError:
+        return frozenset()
+    if _REVIEWED[0] != mtime:
+        try:
+            import yaml
+            data = yaml.safe_load(REVIEW_FILE.read_text(encoding="utf-8")) or {}
+            urls = frozenset(str(e.get("url") if isinstance(e, dict) else e).strip()
+                             for e in (data.get("remove") or []) if e)
+        except Exception as e:
+            logger.warning("hidden_text_review.yml not read (%s); nothing will be removed", e)
+            urls = frozenset()
+        _REVIEWED = (mtime, urls)
+    return _REVIEWED[1]
+
+
+def should_remove(url: Optional[str] = None) -> bool:
+    """Remove hidden text from this file or page? Only in 'remove' mode, or
+    when a person listed the URL after review."""
+    if removal_mode() == "remove":
+        return True
+    return bool(url) and str(url).strip() in reviewed_removals()
+
+
+def action_label(removed: bool) -> str:
+    """The `action` recorded with the counts in extra_meta['hidden_text']."""
+    return "removed" if removed else "kept for review"
 
 
 @dataclass
@@ -250,8 +310,21 @@ def _fills_and_images(page):
     try:
         for d in page.get_drawings():
             if d.get("fill") is not None and d.get("rect") is not None:
-                r = d["rect"]
-                fills.append(((r.x0, r.y0, r.x1, r.y1), tuple(d["fill"][:3])))
+                colour = tuple(d["fill"][:3])
+                items = d.get("items") or []
+                # CHG-041: a drawing made only of rectangles (a table's border
+                # lines are one such drawing) is tested rectangle by
+                # rectangle. Its enclosing box covers the whole table, and
+                # black text inside read as black on black: sbp4, 2026-12-24,
+                # 231,325 characters in 24 PDFs. A drawing with curves keeps
+                # its enclosing box, as before.
+                if items and all(it[0] in ("re", "qu") for it in items):
+                    for it in items:
+                        r = it[1].rect if it[0] == "qu" else it[1]
+                        fills.append(((r.x0, r.y0, r.x1, r.y1), colour))
+                else:
+                    r = d["rect"]
+                    fills.append(((r.x0, r.y0, r.x1, r.y1), colour))
     except Exception:
         pass
     images = []
@@ -312,10 +385,14 @@ def pdf_visible_pool(doc, *, pt_min: float = PT_MIN) -> set:
 
 
 def visible_pdf_page_text(page, *, pt_min: float = PT_MIN,
-                          known_visible: Optional[set] = None) -> VisibleText:
+                          known_visible: Optional[set] = None,
+                          keep_hidden: bool = False) -> VisibleText:
     """The reader's view of one PDF page. `page` is a fitz.Page.
     `known_visible`: text visible elsewhere in the document (pdf_visible_pool);
-    a dropped span found there counts as a duplicate, not as hidden."""
+    a dropped span found there counts as a duplicate, not as hidden.
+    `keep_hidden` (CHG-042): hidden spans are still counted, but stay in the
+    text where they stand. Duplicates are left out either way: their text is
+    in the output already."""
     vt = VisibleText(text="")
     d, page_box = _spans(page)
     state: dict = {}
@@ -370,6 +447,8 @@ def visible_pdf_page_text(page, *, pt_min: float = PT_MIN,
             vt.duplicate_chars += len(s.strip())
         else:
             vt._note(reason, s.strip())
+            if keep_hidden:
+                spans_out.append(s)                 # CHG-042: counted, not removed
     flush_block()
     vt.text = "\n".join(out_blocks)
     return vt

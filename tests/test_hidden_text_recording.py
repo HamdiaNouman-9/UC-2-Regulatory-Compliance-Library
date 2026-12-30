@@ -11,6 +11,13 @@ import types
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _remove_mode(monkeypatch):
+    """CHG-042: these tests are about removal, which is now HIDDEN_TEXT_MODE=remove
+    (the default, review, keeps the text; see test_chg042_hidden_text_kept.py)."""
+    monkeypatch.setenv("HIDDEN_TEXT_MODE", "remove")
+
+
 def _mssql_with_recorder():
     from storage.mssql_repo import MSSQLRepository
     calls = []

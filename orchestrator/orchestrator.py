@@ -133,6 +133,28 @@ def _get_with_retries(url, *, attempts=3, backoff=1.5, **kwargs):
                            f"{url[:80]}: {e}")
     raise last_exc
 
+#: CHG-040: bytes a server may put before %PDF- that are not content.
+_PDF_PREAMBLE_OK = frozenset(b"\xef\xbb\xbf \t\r\n\x00")
+
+
+def _strip_pdf_preamble(path: str, head: bytes) -> Tuple[str, bytes]:
+    """If %PDF- sits within the first 1,024 bytes and everything before it
+    is a byte-order mark, whitespace or NULs, rewrite the file without that
+    preamble and return (path, b"%PDF-"). Otherwise change nothing and
+    return (path, head), so the caller's not-a-PDF check still applies."""
+    with open(path, "rb") as f:
+        start = f.read(1024)
+    k = start.find(b"%PDF-")
+    if k <= 0 or not all(c in _PDF_PREAMBLE_OK for c in start[:k]):
+        return path, head
+    with open(path, "rb") as f:
+        data = f.read()
+    with open(path, "wb") as f:
+        f.write(data[k:])
+    logger.info(f"    dropped {k} byte(s) before %PDF- ({start[:k]!r})")
+    return path, b"%PDF-"
+
+
 MIN_TEXT_LEN = 200
 
 # Percent spread against the last good run before a run is distrusted.
@@ -940,12 +962,48 @@ class Orchestrator:
         return block
 
     # ------------------------------------------------------------------ #
+    #  PER-DOCUMENT SCRATCH (CHG-039)                                     #
+    # ------------------------------------------------------------------ #
+    # Documents are processed on DOC_MAX_WORKERS threads. These three hold
+    # one document's state between the text decision and the hidden-text
+    # record; as plain attributes they were shared, so one document's flag
+    # could be written to another. Each thread now has its own.
+
+    def _tls(self):
+        return self.__dict__.setdefault("_doc_tls", threading.local())
+
+    @property
+    def _page_hidden(self):
+        return getattr(self._tls(), "page_hidden", None)
+
+    @_page_hidden.setter
+    def _page_hidden(self, v):
+        self._tls().page_hidden = v
+
+    @property
+    def _files_hidden(self):
+        return getattr(self._tls(), "files_hidden", None)
+
+    @_files_hidden.setter
+    def _files_hidden(self, v):
+        self._tls().files_hidden = v
+
+    @property
+    def _last_decision(self):
+        return getattr(self._tls(), "last_decision", None)
+
+    @_last_decision.setter
+    def _last_decision(self, v):
+        self._tls().last_decision = v
+
+    # ------------------------------------------------------------------ #
     #  THE TEXT DECISION                                                  #
     # ------------------------------------------------------------------ #
 
     def extract_text_content_unified(self, doc, regulation_id: Optional[int] = None):
         """The gate, then HTML-vs-file. Replaces first-tier-wins."""
         self._page_hidden = None                   # set by _safe_page_text (CHG-006)
+        self._files_hidden = []                    # set by _download_and_extract_pdf
         dec = decide_for_document(
             doc,
             fetch_file_text=self._safe_pdf_text,
@@ -976,10 +1034,12 @@ class Orchestrator:
             meta["hidden_text"] = {"page": page, "files": files}
             doc.extra_meta = meta
             self.repo.set_extra_meta(regulation_id, json.dumps(meta, ensure_ascii=False, default=str))
-            removed = (page or {}).get("removed_chars", 0) + sum(f.get("removed_chars", 0) for f in files)
+            parts = ([page] if page else []) + files
+            removed = sum(p.get("removed_chars", 0) for p in parts if p.get("action", "removed") == "removed")
+            kept = sum(p.get("removed_chars", 0) for p in parts if p.get("action", "removed") != "removed")
             self._log_step(regulation_id, "hidden_text", "SUCCESS",
-                           f"{removed:,} hidden chars removed from the model's copy "
-                           f"(page: {bool(page)}, files: {len(files)})")
+                           f"{removed:,} hidden chars removed from the model's copy, "
+                           f"{kept:,} kept for review (page: {bool(page)}, files: {len(files)})")
         except Exception as e:                     # bookkeeping must never stop a run
             logger.warning("  hidden_text not recorded for %s: %s", regulation_id, e)
 
@@ -999,13 +1059,16 @@ class Orchestrator:
         try:
             import requests
             from bs4 import BeautifulSoup
-            from processor.hidden_text import strip_hidden_html
+            from processor.hidden_text import strip_hidden_html, should_remove, action_label
             r = requests.get(url, timeout=45, headers=_FILE_DOWNLOAD_HEADERS)
             # CHG-006: the reader's view of the live page, same rules as the
             # stored page in decide(); what went is reported through
             # Decision.hidden_text by extract_text_content_unified.
-            html, hv = strip_hidden_html(r.text)
-            self._page_hidden = hv.as_meta() if hv.removed_chars else None
+            pruned, hv = strip_hidden_html(r.text)
+            remove = should_remove(url)            # CHG-042: kept unless reviewed
+            html = pruned if remove else r.text
+            self._page_hidden = ({**hv.as_meta(), "action": action_label(remove)}
+                                 if hv.removed_chars else None)
             soup = BeautifulSoup(html, "html.parser")
             for t in soup(["script", "style", "noscript", "header", "footer", "nav"]):
                 t.decompose()
@@ -1609,6 +1672,12 @@ class Orchestrator:
             with open(tmp_path, "rb") as f:
                 head = f.read(5)
             if head != b"%PDF-":
+                # CHG-040: some servers (srb.gos.pk, 2026-12-24) put a UTF-8
+                # byte-order mark before every PDF. Only a BOM, whitespace or
+                # NULs in front of %PDF- is accepted, and dropped; anything
+                # else is still treated as a blocked page below.
+                tmp_path, head = _strip_pdf_preamble(tmp_path, head)
+            if head != b"%PDF-":
                 # Not a real PDF -- almost always a WAF/error page served with
                 # a 200 status at a .pdf url. Handing this to fitz used to
                 # "succeed" with a garbage 1-page/near-empty result that read
@@ -1621,14 +1690,21 @@ class Orchestrator:
                              f"response was not a PDF (starts with {head!r})")
                 return None
 
-            text_content, metadata = OCRProcessor.extract_text_from_pdf_smart(pdf_path=tmp_path)
+            # CHG-042: hidden text is removed only for a file a person listed
+            # after review (or in HIDDEN_TEXT_MODE=remove); otherwise kept.
+            from processor.hidden_text import should_remove
+            text_content, metadata = OCRProcessor.extract_text_from_pdf_smart(
+                pdf_path=tmp_path, remove_hidden=should_remove(pdf_url))
 
             # CHG-006: keep what the file hid, for _record_hidden_text.
             ht = metadata.get("hidden_text") or {}
             if ht.get("removed_chars"):
-                if not hasattr(self, "_files_hidden") or self._files_hidden is None:
+                # CHG-039: `url` was undefined here, so every PDF that hid
+                # text failed extraction and was never flagged.
+                if self._files_hidden is None:
                     self._files_hidden = []
-                self._files_hidden.append({"file": url.rsplit("/", 1)[-1][:80], **ht})
+                self._files_hidden.append({"file": pdf_url.rsplit("/", 1)[-1][:80],
+                                          "url": pdf_url, **ht})
 
             if metadata.get("low_quality"):
                 # Non-empty, so `if text_content:` alone would call this a
